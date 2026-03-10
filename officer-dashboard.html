@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Officer Dashboard | NOVA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Space Grotesk', 'sans-serif'] },
+                    colors: {
+                        deep: '#030014',
+                        nova: { purple: '#7c3aed', pink: '#d946ef', blue: '#3b82f6' }
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.3s ease-out forwards',
+                        'slide-up': 'slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                    },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+                        slideUp: { '0%': { opacity: '0', transform: 'translateY(20px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #030014;
+            color: #fff;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .glass {
+            background: rgba(20, 20, 35, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .tab-content {
+            display: none;
+            height: 100%;
+            width: 100%;
+            overflow-y: auto;
+            padding-bottom: 2rem;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .nav-btn.active {
+            background: linear-gradient(90deg, rgba(59, 130, 246, 0.1) 0%, transparent 100%);
+            color: #fff;
+            border-left: 3px solid #3b82f6;
+        }
+
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-left-color: #3b82f6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        #toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            transform: translateX(100%);
+            transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+
+<body class="flex flex-col md:flex-row antialiased selection:bg-blue-500/30">
+
+    <!-- SIDEBAR -->
+    <aside class="w-full md:w-72 bg-[#050511] border-r border-white/5 flex flex-col flex-shrink-0 z-20">
+        <div class="p-6 border-b border-white/5">
+            <div class="flex items-center gap-3 mb-6">
+                <div
+                    class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i class="fa-solid fa-shield-halved text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-display font-bold text-xl tracking-tight text-white">NOVA</h1>
+                    <p class="text-blue-400 text-[10px] uppercase tracking-widest font-bold">Officer Control</p>
+                </div>
+            </div>
+            <div class="glass-panel p-4 rounded-xl space-y-3">
+                <div>
+                    <p class="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Assigned Election</p>
+                    <div class="flex items-center gap-2 mt-1">
+                        <i class="fa-solid fa-fingerprint text-emerald-400 text-xs"></i>
+                        <span id="sidebar-election-code"
+                            class="text-lg font-mono font-bold text-emerald-400">Loading...</span>
+                    </div>
+                </div>
+                <div class="pt-2 border-t border-white/5">
+                    <p class="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Officer</p>
+                    <div class="flex items-center gap-2 mt-1">
+                        <i class="fa-solid fa-user-tie text-slate-400 text-xs"></i>
+                        <span id="sidebar-officer-name" class="text-sm font-medium text-white">Authenticating...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+            <p class="px-4 text-[10px] font-bold text-slate-600 uppercase mb-2 mt-2 tracking-wider">Operations</p>
+            <button onclick="switchTab('verify')" id="btn-verify"
+                class="nav-btn w-full text-left px-4 py-3 rounded-xl transition-all flex items-center gap-3 text-slate-400 hover:bg-white/5 hover:text-white group active">
+                <div
+                    class="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 transition-colors">
+                    <i class="fa-solid fa-fingerprint w-5 text-center text-emerald-400"></i>
+                </div>
+                <span class="font-medium text-sm">Voter Verification</span>
+            </button>
+            <button onclick="switchTab('nominations')" id="btn-nominations"
+                class="nav-btn w-full text-left px-4 py-3 rounded-xl transition-all flex items-center gap-3 text-slate-400 hover:bg-white/5 hover:text-white group">
+                <div
+                    class="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center group-hover:bg-purple-500/20 transition-colors">
+                    <i class="fa-solid fa-users-viewfinder w-5 text-center text-purple-400"></i>
+                </div>
+                <span class="font-medium text-sm">Nominations</span>
+            </button>
+            <button onclick="switchTab('announcements')" id="btn-announcements"
+                class="nav-btn w-full text-left px-4 py-3 rounded-xl transition-all flex items-center gap-3 text-slate-400 hover:bg-white/5 hover:text-white group">
+                <div
+                    class="w-8 h-8 rounded-lg bg-fuchsia-500/10 flex items-center justify-center group-hover:bg-fuchsia-500/20 transition-colors">
+                    <i class="fa-solid fa-bullhorn w-5 text-center text-fuchsia-400"></i>
+                </div>
+                <span class="font-medium text-sm">Announcements</span>
+            </button>
+            <p class="px-4 text-[10px] font-bold text-slate-600 uppercase mb-2 mt-6 tracking-wider">Hardware</p>
+            <button onclick="switchTab('booths')" id="btn-booths"
+                class="nav-btn w-full text-left px-4 py-3 rounded-xl transition-all flex items-center gap-3 text-slate-400 hover:bg-white/5 hover:text-white group">
+                <div
+                    class="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center group-hover:bg-blue-500/20 transition-colors">
+                    <i class="fa-solid fa-check-to-slot w-5 text-center text-blue-400"></i>
+                </div>
+                <div class="flex-1 flex justify-between items-center pr-2">
+                    <span class="font-medium text-sm">Booth Management</span>
+                    <span class="text-[10px] bg-white/10 px-1.5 py-0.5 rounded text-slate-400">SOON</span>
+                </div>
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-white/5">
+            <a href="login.html"
+                class="flex items-center gap-3 text-red-400/80 hover:text-red-300 hover:bg-red-500/10 px-4 py-3 rounded-xl transition-all text-sm font-medium">
+                <i class="fa-solid fa-power-off"></i> <span>Terminate Session</span>
+            </a>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 relative bg-[#030014] min-w-0 flex flex-col overflow-hidden z-10">
+        <!-- Background Blobs -->
+        <div
+            class="absolute top-[-10%] right-[-5%] w-[600px] h-[600px] bg-blue-600/5 rounded-full blur-[120px] pointer-events-none">
+        </div>
+        <div
+            class="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] bg-purple-600/5 rounded-full blur-[100px] pointer-events-none">
+        </div>
+
+        <!-- TAB 1: VOTER VERIFICATION -->
+        <div id="verify" class="tab-content active p-6 md:p-10">
+            <header class="mb-8 animate-slide-up">
+                <h2 class="font-display text-3xl md:text-4xl font-bold text-white mb-2">Voter Verification</h2>
+                <p class="text-slate-400">Authenticate citizens against the electoral roll.</p>
+            </header>
+            <div class="max-w-4xl mx-auto animate-slide-up" style="animation-delay: 0.1s;">
+                <div class="glass p-2 rounded-2xl flex flex-col md:flex-row gap-2 border border-white/10 shadow-2xl">
+                    <div class="relative flex-1 group">
+                        <i
+                            class="fa-solid fa-magnifying-glass absolute left-5 top-1/2 transform -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-blue-400"></i>
+                        <input type="text" id="voter-id-input" placeholder="Enter Voter ID (e.g. VOT-001)"
+                            class="w-full bg-transparent border-none text-white py-4 pl-14 pr-4 placeholder-slate-600 focus:outline-none text-lg font-mono tracking-wide transition-all">
+                    </div>
+                    <button onclick="verifyVoter()" id="btn-verify-action"
+                        class="bg-blue-600 hover:bg-blue-500 text-white px-8 py-4 rounded-xl font-bold text-sm uppercase tracking-wide transition-all flex items-center justify-center gap-2 whitespace-nowrap shadow-lg shadow-blue-600/20">
+                        <span>Check Status</span>
+                    </button>
+                </div>
+                <div id="verify-result-container" class="mt-8 transition-all duration-300"></div>
+            </div>
+        </div>
+
+        <!-- TAB 2: NOMINATIONS -->
+        <div id="nominations" class="tab-content p-6 md:p-10">
+            <header class="mb-8 border-b border-white/5 pb-6 animate-slide-up">
+                <h2 class="font-display text-3xl md:text-4xl font-bold text-white mb-2">Nomination Registry</h2>
+                <p class="text-slate-400">Review applications submitted by candidates.</p>
+            </header>
+            <div class="glass rounded-2xl overflow-hidden border border-white/10 min-h-[500px] animate-slide-up"
+                style="animation-delay: 0.1s;">
+                <div id="nom-loading"
+                    class="hidden absolute inset-0 z-10 bg-[#030014]/80 backdrop-blur-sm flex flex-col items-center justify-center">
+                    <div class="spinner mb-4"></div>
+                    <p class="text-slate-300 text-sm">Fetching Candidates...</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm whitespace-nowrap">
+                        <thead
+                            class="bg-white/5 text-slate-300 border-b border-white/10 font-medium uppercase text-xs tracking-wider">
+                            <tr>
+                                <th class="p-5">Candidate</th>
+                                <th class="p-5">Party</th>
+                                <th class="p-5">Symbol</th>
+                                <th class="p-5">Status</th>
+                                <th class="p-5 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="nomination-list" class="divide-y divide-white/5"></tbody>
+                    </table>
+                </div>
+                <div id="nom-empty-state" class="hidden py-20 text-center animate-fade-in">
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-white/5 mb-4"><i
+                            class="fa-solid fa-folder-open text-slate-600 text-2xl"></i></div>
+                    <p class="text-slate-400">No nominations found yet.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: ANNOUNCEMENTS -->
+        <div id="announcements" class="tab-content p-6 md:p-10">
+            <header class="mb-8 border-b border-white/5 pb-6 animate-slide-up">
+                <h2 class="font-display text-3xl md:text-4xl font-bold text-white mb-2">Announcements</h2>
+                <p class="text-slate-400">Broadcast updates to the network.</p>
+            </header>
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-8 animate-slide-up" style="animation-delay: 0.1s;">
+                <div class="xl:col-span-1">
+                    <div class="glass p-6 rounded-2xl h-full border border-white/10 flex flex-col">
+                        <h3 class="font-bold text-lg mb-6 text-fuchsia-400 flex items-center gap-2"><i
+                                class="fa-solid fa-pen-to-square"></i> Broadcast</h3>
+                        <div class="flex flex-col gap-4 flex-1">
+                            <div class="space-y-2">
+                                <label
+                                    class="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Priority</label>
+                                <select id="announce-priority"
+                                    class="w-full bg-black/40 border border-white/10 rounded-lg p-3 text-sm text-white focus:border-fuchsia-500 outline-none transition-colors appearance-none cursor-pointer">
+                                    <option value="Normal">Normal</option>
+                                    <option value="High">High</option>
+                                    <option value="Urgent">Urgent</option>
+                                </select>
+                            </div>
+                            <div class="space-y-2 flex-1">
+                                <label
+                                    class="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Content</label>
+                                <textarea id="announce-text" rows="6" placeholder="Enter broadcast message..."
+                                    class="w-full h-full bg-black/40 border border-white/10 rounded-lg p-4 text-sm text-white focus:border-fuchsia-500 outline-none resize-none"></textarea>
+                            </div>
+                            <button onclick="postAnnouncement()" id="btn-post-announce"
+                                class="w-full bg-fuchsia-600 hover:bg-fuchsia-500 text-white py-3 rounded-xl font-bold shadow-lg shadow-fuchsia-900/20 transition-all transform hover:scale-[1.02] flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-paper-plane"></i> Publish
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="xl:col-span-2">
+                    <div class="glass p-6 rounded-2xl h-full min-h-[500px] border border-white/10">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="font-bold text-lg text-slate-300 flex items-center gap-2"><i
+                                    class="fa-solid fa-clock-rotate-left text-slate-500"></i> History</h3>
+                            <button onclick="loadAnnouncements()"
+                                class="text-xs text-blue-400 hover:text-blue-300 transition-colors"><i
+                                    class="fa-solid fa-rotate"></i> Refresh</button>
+                        </div>
+                        <div id="announcement-list" class="space-y-4 h-[450px] overflow-y-auto pr-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+    </main>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container"></div>
+
+    <!-- CUSTOM CONFIRMATION MODAL -->
+    <div id="confirm-modal"
+        class="fixed inset-0 z-[150] bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="glass max-w-sm w-full p-6 rounded-2xl border border-white/10 shadow-2xl transform scale-95 opacity-0 transition-all duration-300"
+            id="confirm-modal-content">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 rounded-full bg-blue-500/20 flex items-center justify-center mx-auto mb-4">
+                    <i class="fa-solid fa-circle-question text-2xl text-blue-400"></i>
+                </div>
+                <h3 class="text-xl font-bold text-white mb-2" id="confirm-title">Confirm Action</h3>
+                <p class="text-slate-400 text-sm" id="confirm-msg">Are you sure you want to proceed?</p>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="closeConfirmModal()"
+                    class="flex-1 bg-white/5 hover:bg-white/10 text-slate-300 py-3 rounded-xl font-medium transition-colors">Cancel</button>
+                <button id="confirm-yes-btn"
+                    class="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-3 rounded-xl font-medium transition-colors shadow-lg shadow-blue-600/20">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getFirestore, collection, getDocs, query, where, addDoc, updateDoc, doc, orderBy, limit } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCSPyZQDi1VmkvDWOXZngeVcgfnghLGj9Y", authDomain: "ielect-pcs.firebaseapp.com", projectId: "ielect-pcs", storageBucket: "ielect-pcs.firebasestorage.app", messagingSenderId: "487209895894", appId: "1:487209895894:web:6d0bcc2e5b50ae226bc677"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        let electionCode = "";
+        let electionDocId = "";
+        let officerName = "";
+        let pendingAction = null; // Store callback for modal
+
+        // --- INIT ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const role = sessionStorage.getItem('role');
+            const userStr = sessionStorage.getItem('user');
+            electionCode = sessionStorage.getItem('electionCode') || "";
+            electionDocId = sessionStorage.getItem('electionDocId') || "";
+
+            if (role !== 'officer' || !userStr || !electionDocId) {
+                showToast("Access Denied. Please Login.", "error");
+                setTimeout(() => window.location.href = 'login.html', 1500);
+                return;
+            }
+
+            try {
+                const user = JSON.parse(userStr);
+                officerName = user.name || "Officer";
+                document.getElementById('sidebar-election-code').textContent = electionCode;
+                document.getElementById('sidebar-officer-name').textContent = officerName;
+                showToast(`Welcome back, ${officerName}`, "success");
+            } catch (e) {
+                console.error(e);
+                window.location.href = 'login.html';
+            }
+        });
+
+        // --- NAVIGATION ---
+        window.switchTab = (tabId) => {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            const tab = document.getElementById(tabId);
+            if (tab) tab.classList.add('active');
+            const btn = document.getElementById(`btn-${tabId}`);
+            if (btn) btn.classList.add('active');
+
+            if (tabId === 'nominations') loadNominations();
+            if (tabId === 'announcements') loadAnnouncements();
+        };
+
+        // --- UTILS ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            let borderClass = 'border-l-4 border-blue-500';
+            let iconClass = 'fa-info-circle text-blue-400';
+            if (type === 'success') { borderClass = 'border-l-4 border-emerald-500'; iconClass = 'fa-circle-check text-emerald-400'; }
+            else if (type === 'error') { borderClass = 'border-l-4 border-red-500'; iconClass = 'fa-triangle-exclamation text-red-400'; }
+
+            toast.className = `toast w-80 p-4 rounded-lg shadow-2xl flex items-center gap-3 transform transition-all duration-300 glass ${borderClass} text-white`;
+            toast.innerHTML = `<i class="fa-solid ${iconClass} text-lg"></i><div class="flex-1"><p class="text-sm font-medium leading-tight">${message}</p></div>`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.add('show'));
+            setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3000);
+        }
+
+        // --- MODAL LOGIC ---
+        function showConfirmModal(title, msg, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            const content = document.getElementById('confirm-modal-content');
+            const yesBtn = document.getElementById('confirm-yes-btn');
+
+            document.getElementById('confirm-title').innerText = title;
+            document.getElementById('confirm-msg').innerText = msg;
+
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+
+            pendingAction = onConfirm;
+            yesBtn.onclick = () => {
+                if (pendingAction) pendingAction();
+                closeConfirmModal();
+            };
+        }
+
+        window.closeConfirmModal = () => {
+            const modal = document.getElementById('confirm-modal');
+            const content = document.getElementById('confirm-modal-content');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+            pendingAction = null;
+        };
+
+        // --- VOTER VERIFICATION ---
+        window.verifyVoter = async () => {
+            const inputId = document.getElementById('voter-id-input').value.trim();
+            const resultContainer = document.getElementById('verify-result-container');
+            const btn = document.getElementById('btn-verify-action');
+            if (!inputId) return showToast("Please enter a Voter ID", "warning");
+
+            resultContainer.innerHTML = '';
+            btn.disabled = true;
+            btn.innerHTML = `<div class="spinner w-4 h-4 border-white border-l-transparent"></div> Checking...`;
+
+            try {
+                const votersColRef = collection(db, "elections", electionDocId, "voters");
+                const q = query(votersColRef, where("voterId", "==", inputId));
+                const querySnapshot = await getDocs(q);
+
+                if (querySnapshot.empty) {
+                    resultContainer.innerHTML = `<div class="glass-panel p-6 rounded-xl border border-red-500/30 bg-red-500/5 flex items-center gap-6 animate-slide-up"><div class="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-ban text-red-500 text-xl"></i></div><div><h3 class="font-bold text-red-400 text-lg">Invalid Voter ID</h3><p class="text-slate-400 text-sm">No record found for ID: <span class="font-mono text-white">${inputId}</span></p></div></div>`;
+                    showToast("Voter not found", "error");
+                } else {
+                    const voterData = querySnapshot.docs[0].data();
+                    if (voterData.hasVoted) {
+                        resultContainer.innerHTML = `<div class="glass-panel p-6 rounded-xl border border-orange-500/30 bg-orange-500/5 flex items-center gap-6 animate-slide-up"><div class="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-circle-check text-orange-500 text-xl"></i></div><div class="flex-1"><h3 class="font-bold text-orange-400 text-lg">Ballot Already Cast</h3><p class="text-slate-400 text-sm"><span class="text-white font-medium">${voterData.name}</span> (${inputId}) has already voted.</p></div></div>`;
+                        showToast("Voter has already voted", "warning");
+                    } else {
+                        resultContainer.innerHTML = `<div class="glass-panel p-6 rounded-xl border border-emerald-500/30 bg-emerald-500/5 flex items-center gap-6 animate-slide-up"><div class="w-12 h-12 rounded-full bg-emerald-500/20 flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-id-card text-emerald-500 text-xl"></i></div><div class="flex-1"><h3 class="font-bold text-emerald-400 text-lg">Voter Verified</h3><p class="text-slate-400 text-sm">Name: <span class="text-white font-medium">${voterData.name}</span></p></div><button onclick="unlockBoothForVoter('${inputId}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-bold transition-colors">Grant Access</button></div>`;
+                        showToast("Voter verified successfully", "success");
+                    }
+                }
+            } catch (error) {
+                console.error(error);
+                showToast("Connection Error", "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<span>Check Status</span>`;
+            }
+        };
+
+        window.unlockBoothForVoter = (id) => {
+            showToast(`Granting booth access for ${id}...`, "success");
+            // RTDB Integration point
+        };
+
+        // --- NOMINATIONS ---
+        window.loadNominations = async () => {
+            const tbody = document.getElementById('nomination-list');
+            const loading = document.getElementById('nom-loading');
+            const emptyState = document.getElementById('nom-empty-state');
+            tbody.innerHTML = ''; loading.classList.remove('hidden'); emptyState.classList.add('hidden');
+
+            try {
+                const candidatesRef = collection(db, "elections", electionDocId, "candidates");
+                const snapshot = await getDocs(candidatesRef);
+                loading.classList.add('hidden');
+
+                if (snapshot.empty) { emptyState.classList.remove('hidden'); return; }
+
+                snapshot.forEach(docSnap => {
+                    const c = docSnap.data();
+                    const docId = docSnap.id;
+                    let statusColor = "bg-yellow-500/10 text-yellow-400 border-yellow-500/20";
+                    if (c.status === 'Approved') statusColor = "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
+                    if (c.status === 'Rejected') statusColor = "bg-red-500/10 text-red-400 border-red-500/20";
+
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-white/5 transition-colors group";
+                    tr.innerHTML = `
+                        <td class="p-5"><div class="font-bold text-white">${c.name}</div><div class="text-xs text-slate-500">ID: ${c.username}</div></td>
+                        <td class="p-5 text-slate-300">${c.party}</td>
+                        <td class="p-5 text-2xl">${c.symbol || '🏳️'}</td>
+                        <td class="p-5"><span class="px-3 py-1 rounded-full text-xs font-bold border ${statusColor}">${c.status || 'Pending'}</span></td>
+                        <td class="p-5 text-right">
+                            <button onclick="promptStatusUpdate('${docId}', '${c.name}', 'Approved')" class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all inline-flex items-center justify-center mr-1" title="Approve"><i class="fa-solid fa-check"></i></button>
+                            <button onclick="promptStatusUpdate('${docId}', '${c.name}', 'Rejected')" class="w-8 h-8 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white transition-all inline-flex items-center justify-center" title="Reject"><i class="fa-solid fa-times"></i></button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                loading.classList.add('hidden');
+                showToast("Failed to load nominations", "error");
+            }
+        };
+
+        window.promptStatusUpdate = (docId, name, newStatus) => {
+            showConfirmModal(
+                `${newStatus} Nomination`,
+                `Are you sure you want to set ${name}'s status to ${newStatus}?`,
+                async () => {
+                    try {
+                        const candidateRef = doc(db, "elections", electionDocId, "candidates", docId);
+                        await updateDoc(candidateRef, { status: newStatus });
+                        showToast(`Status updated to ${newStatus}`, "success");
+                        loadNominations();
+                    } catch (error) {
+                        showToast("Error updating status", "error");
+                    }
+                }
+            );
+        };
+
+        // --- ANNOUNCEMENTS ---
+        window.postAnnouncement = async () => {
+            const msg = document.getElementById('announce-text').value.trim();
+            const priority = document.getElementById('announce-priority').value;
+            const btn = document.getElementById('btn-post-announce');
+            if (!msg) return showToast("Message cannot be empty", "warning");
+
+            const originalHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<div class="spinner w-4 h-4 border-white border-l-transparent"></div> Posting...`;
+
+            try {
+                // UPDATE: Nested Collection Path
+                await addDoc(collection(db, "elections", electionDocId, "announcements"), {
+                    message: msg,
+                    priority: priority,
+                    author: officerName,
+                    timestamp: new Date()
+                });
+                showToast("Announcement Published", "success");
+                document.getElementById('announce-text').value = '';
+                loadAnnouncements();
+            } catch (error) {
+                showToast("Error posting announcement", "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHTML;
+            }
+        };
+
+        window.loadAnnouncements = async () => {
+            const list = document.getElementById('announcement-list');
+            list.innerHTML = '<div class="text-center text-slate-500 py-10"><div class="spinner mx-auto border-slate-500 border-l-transparent mb-2"></div><p class="text-xs">Loading Feed...</p></div>';
+
+            try {
+                // UPDATE: Nested Collection Path
+                const q = query(
+                    collection(db, "elections", electionDocId, "announcements"),
+                    orderBy("timestamp", "desc"),
+                    limit(20)
+                );
+                const snapshot = await getDocs(q);
+                list.innerHTML = '';
+
+                if (snapshot.empty) {
+                    list.innerHTML = `<div class="text-center py-10 text-slate-600 italic border border-dashed border-white/5 rounded-lg">No announcements found.</div>`;
+                    return;
+                }
+
+                snapshot.forEach(docSnap => {
+                    const a = docSnap.data();
+                    const dateStr = a.timestamp ? new Date(a.timestamp.seconds * 1000).toLocaleString() : 'Just now';
+                    let border = 'border-l-4 border-slate-500';
+                    let textColor = 'text-slate-200';
+                    let badgeColor = 'bg-slate-700 text-slate-300';
+
+                    if (a.priority === 'Urgent') { border = 'border-l-4 border-red-500'; textColor = 'text-red-100'; badgeColor = 'bg-red-500/20 text-red-400 border border-red-500/30'; }
+                    else if (a.priority === 'High') { border = 'border-l-4 border-orange-500'; textColor = 'text-orange-100'; badgeColor = 'bg-orange-500/20 text-orange-400 border border-orange-500/30'; }
+
+                    const div = document.createElement('div');
+                    div.className = `glass-panel p-4 rounded-r-lg ${border} hover:bg-white/5 transition-colors animate-fade-in`;
+                    div.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-[10px] uppercase font-bold tracking-wider ${badgeColor} px-2 py-0.5 rounded">${a.priority}</span>
+                            <span class="text-[10px] text-slate-500 font-mono">${dateStr}</span>
+                        </div>
+                        <p class="${textColor} text-sm font-medium leading-relaxed">${a.message}</p>
+                        <div class="mt-2 pt-2 border-t border-white/5 text-[10px] text-slate-600">By ${a.author || 'System'}</div>
+                    `;
+                    list.appendChild(div);
+                });
+            } catch (error) {
+                list.innerHTML = '<div class="text-red-400 text-center text-sm py-4">Error loading feed.</div>';
+            }
+        };
+    </script>
+</body>
+
+</html>

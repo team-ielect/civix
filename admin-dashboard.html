@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | NOVA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;600&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Space Grotesk', 'sans-serif'] },
+                    colors: { deep: '#030014' },
+                    animation: { 'fade-in': 'fadeIn 0.5s ease-out' },
+                    keyframes: { fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } } }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #030014;
+            color: #fff;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .glass-panel {
+            background: rgba(15, 15, 35, 0.9);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        .loader {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-left-color: #8b5cf6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body class="flex h-screen overflow-hidden font-sans selection:bg-fuchsia-500 selection:text-white">
+
+    <!-- GLOBAL LOADERS & MODALS -->
+    <div id="global-loader"
+        class="fixed inset-0 z-50 bg-[#030014]/90 backdrop-blur-sm flex flex-col items-center justify-center hidden">
+        <div class="loader w-12 h-12 mb-4 border-l-fuchsia-500"></div>
+        <div class="text-sm tracking-widest uppercase animate-pulse">Processing...</div>
+    </div>
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 pointer-events-none"></div>
+    <div id="modal-backdrop"
+        class="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4 transition-opacity duration-300 opacity-0">
+    </div>
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 glass border-r border-white/5 hidden md:flex flex-col z-20 relative">
+        <div class="p-6 border-b border-white/5">
+            <h1
+                class="font-display font-bold text-2xl tracking-wider text-white bg-gradient-to-r from-fuchsia-400 to-violet-400 bg-clip-text text-transparent">
+                NOVA</h1>
+            <div class="text-xs text-fuchsia-400/80 mt-1 font-mono" id="display-ec">ELECTION: ---</div>
+        </div>
+        <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
+            <button onclick="switchTab('overview')" id="btn-overview"
+                class="nav-btn w-full text-left p-3 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition flex items-center gap-3"><i
+                    class="fa-solid fa-chart-pie w-5"></i> Overview</button>
+            <button onclick="switchTab('officers')" id="btn-officers"
+                class="nav-btn w-full text-left p-3 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition flex items-center gap-3"><i
+                    class="fa-solid fa-user-shield w-5"></i> Officers</button>
+            <button onclick="switchTab('voters')" id="btn-voters"
+                class="nav-btn w-full text-left p-3 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition flex items-center gap-3"><i
+                    class="fa-solid fa-users w-5"></i> Voters</button>
+            <button onclick="switchTab('candidates')" id="btn-candidates"
+                class="nav-btn w-full text-left p-3 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition flex items-center gap-3"><i
+                    class="fa-solid fa-star w-5"></i> Candidates</button>
+        </nav>
+        <div class="p-4 border-t border-white/5"><a href="login.html"
+                class="flex items-center text-red-400 hover:text-red-300 text-sm transition-colors"><i
+                    class="fa-solid fa-power-off mr-2"></i> Logout</a></div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 overflow-y-auto relative z-10 scroll-smooth flex flex-col">
+        <div class="md:hidden glass p-4 flex justify-between items-center border-b border-white/5 sticky top-0 z-30">
+            <span class="font-display font-bold text-lg text-white">NOVA ADMIN</span>
+            <a href="login.html"><i class="fa-solid fa-power-off text-red-400"></i></a>
+        </div>
+
+        <div class="p-6 md:p-8 max-w-7xl mx-auto min-h-screen w-full">
+
+            <!-- OVERVIEW TAB -->
+            <div id="tab-overview" class="space-y-8 animate-fade-in">
+                <header>
+                    <h2 class="text-3xl md:text-4xl font-display font-bold text-white">System Overview</h2>
+                    <p class="text-slate-400 mt-2">Monitor election status.</p>
+                </header>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass p-6 rounded-xl border-l-4 border-violet-500">
+                        <div class="text-slate-400 text-sm font-medium uppercase tracking-wide">Voters</div>
+                        <div class="text-4xl font-bold mt-2 text-white" id="stat-voters">0</div>
+                    </div>
+                    <div class="glass p-6 rounded-xl border-l-4 border-blue-500">
+                        <div class="text-slate-400 text-sm font-medium uppercase tracking-wide">Officers</div>
+                        <div class="text-4xl font-bold mt-2 text-white" id="stat-officers">0</div>
+                    </div>
+                    <div class="glass p-6 rounded-xl border-l-4 border-emerald-500">
+                        <div class="text-slate-400 text-sm font-medium uppercase tracking-wide">Candidates</div>
+                        <div class="text-4xl font-bold mt-2 text-white" id="stat-candidates">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OFFICERS TAB -->
+            <div id="tab-officers" class="hidden space-y-6 animate-fade-in">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-3xl font-display font-bold">Manage Officers</h2>
+                    <div class="flex gap-2">
+                        <button onclick="openEntityModal('officers')"
+                            class="bg-blue-600 hover:bg-blue-500 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2"><i
+                                class="fa-solid fa-plus"></i> Add Officer</button>
+                    </div>
+                </div>
+                <!-- File Upload -->
+                <div class="glass p-6 rounded-xl border-dashed border-2 border-white/10 hover:border-blue-500/30 transition-colors text-center group cursor-pointer relative"
+                    onclick="document.getElementById('file-officers').click()">
+                    <input type="file" id="file-officers" class="hidden" onchange="processFile(this, 'officers')">
+                    <div class="relative z-10">
+                        <div
+                            class="w-12 h-12 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-file-excel text-blue-400 text-xl"></i>
+                        </div>
+                        <p class="text-slate-300 font-medium">Click to upload Excel/CSV</p>
+                        <p class="text-slate-500 text-xs mt-1">Columns: officerid, name, boothno, role, email, phone,
+                            dob, username, password</p>
+                    </div>
+                </div>
+                <!-- List -->
+                <div class="glass rounded-xl overflow-hidden border border-white/5">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead class="bg-white/5 text-slate-300 uppercase text-xs">
+                                <tr>
+                                    <th class="p-4 font-semibold">ID</th>
+                                    <th class="p-4 font-semibold">Name</th>
+                                    <th class="p-4 font-semibold">Booth</th>
+                                    <th class="p-4 font-semibold">Role</th>
+                                    <th class="p-4 font-semibold">DOB</th>
+                                    <th class="p-4 font-semibold text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="list-officers" class="divide-y divide-white/5"></tbody>
+                        </table>
+                    </div>
+                    <div id="empty-officers" class="hidden p-8 text-center text-slate-500">No officers found.</div>
+                </div>
+            </div>
+
+            <!-- VOTERS TAB -->
+            <div id="tab-voters" class="hidden space-y-6 animate-fade-in">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-3xl font-display font-bold">Manage Voters</h2>
+                    <button onclick="openEntityModal('voters')"
+                        class="bg-emerald-600 hover:bg-emerald-500 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2"><i
+                            class="fa-solid fa-plus"></i> Add Voter</button>
+                </div>
+                <div class="glass p-6 rounded-xl border-dashed border-2 border-white/10 hover:border-emerald-500/30 transition-colors text-center group cursor-pointer relative"
+                    onclick="document.getElementById('file-voters').click()">
+                    <input type="file" id="file-voters" class="hidden" onchange="processFile(this, 'voters')">
+                    <div class="relative z-10">
+                        <div
+                            class="w-12 h-12 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-users-viewfinder text-emerald-400 text-xl"></i>
+                        </div>
+                        <p class="text-slate-300 font-medium">Click to upload Excel/CSV</p>
+                    </div>
+                </div>
+                <div class="glass rounded-xl overflow-hidden border border-white/5">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead class="bg-white/5 text-slate-300 uppercase text-xs">
+                                <tr>
+                                    <th class="p-4 font-semibold">ID</th>
+                                    <th class="p-4 font-semibold">Name</th>
+                                    <th class="p-4 font-semibold">Email</th>
+                                    <th class="p-4 font-semibold">Phone</th>
+                                    <th class="p-4 font-semibold text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="list-voters" class="divide-y divide-white/5"></tbody>
+                        </table>
+                    </div>
+                    <div id="empty-voters" class="hidden p-8 text-center text-slate-500">No voters found.</div>
+                </div>
+            </div>
+
+            <!-- CANDIDATES TAB -->
+            <div id="tab-candidates" class="hidden space-y-6 animate-fade-in">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-3xl font-display font-bold">Manage Candidates</h2>
+                    <button onclick="openEntityModal('candidates')"
+                        class="bg-amber-600 hover:bg-amber-500 px-5 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2"><i
+                            class="fa-solid fa-plus"></i> Add Candidate</button>
+                </div>
+                <div class="glass rounded-xl overflow-hidden border border-white/5">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead class="bg-white/5 text-slate-300 uppercase text-xs">
+                                <tr>
+                                    <th class="p-4 font-semibold">Name</th>
+                                    <th class="p-4 font-semibold">Party</th>
+                                    <th class="p-4 font-semibold">Symbol</th>
+                                    <th class="p-4 font-semibold text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="list-candidates" class="divide-y divide-white/5"></tbody>
+                        </table>
+                    </div>
+                    <div id="empty-candidates" class="hidden p-8 text-center text-slate-500">No candidates found.</div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, getDoc, getDocs } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCSPyZQDi1VmkvDWOXZngeVcgfnghLGj9Y", authDomain: "ielect-pcs.firebaseapp.com",
+            projectId: "ielect-pcs", storageBucket: "ielect-pcs.firebasestorage.app",
+            messagingSenderId: "487209895894", appId: "1:487209895894:web:6d0bcc2e5b50ae226bc677"
+        };
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // --- GLOBAL VARIABLES ---
+        let electionDocId = null; // The Auto-Generated ID is CRITICAL here
+        let electionCode = null;
+
+        // --- AUTH VERIFICATION ---
+        async function verifyAuth() {
+            const ec = sessionStorage.getItem('electionCode');
+            const role = sessionStorage.getItem('role');
+            const docId = sessionStorage.getItem('electionDocId'); // The Auto ID
+
+            // Check 1: Session exists
+            if (!ec || !docId || role !== 'admin') {
+                window.location.href = 'login.html';
+                return false;
+            }
+
+            // Check 2: Verify Election Document Exists (Security Check)
+            try {
+                const docRef = doc(db, "elections", docId);
+                const docSnap = await getDoc(docRef);
+
+                if (!docSnap.exists() || docSnap.data().code !== ec) {
+                    // Session tampering or deleted election
+                    window.location.href = 'login.html';
+                    return false;
+                }
+
+                // Set Global Vars
+                electionDocId = docId;
+                electionCode = ec;
+                document.getElementById('display-ec').innerText = `CODE: ${electionCode}`;
+                return true;
+            } catch (e) {
+                console.error(e);
+                window.location.href = 'login.html';
+                return false;
+            }
+        }
+
+        // Initialize App
+        (async function init() {
+            const isAuth = await verifyAuth();
+            if (isAuth) {
+                setupListeners();
+            }
+        })();
+
+        // --- UI HELPERS ---
+        window.toggleLoader = (show) => {
+            const loader = document.getElementById('global-loader');
+            if (show) loader.classList.remove('hidden'); else loader.classList.add('hidden');
+        };
+
+        window.showToast = (message, type = 'success') => {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = type === 'success' ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200' : 'border-red-500/50 bg-red-500/10 text-red-200';
+            toast.className = `pointer-events-auto flex items-center gap-3 px-6 py-4 rounded-lg border backdrop-blur-md shadow-xl transform transition-all duration-300 translate-x-10 opacity-0 ${colors}`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'}"></i> <span class="font-medium text-sm">${message}</span>`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-x-10', 'opacity-0'));
+            setTimeout(() => { toast.classList.add('opacity-0', 'translate-y-[-10px]'); setTimeout(() => toast.remove(), 300); }, 3000);
+        };
+
+        window.switchTab = (tab) => {
+            ['overview', 'officers', 'voters', 'candidates'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`btn-${t}`);
+                if (btn) { btn.classList.remove('bg-white/10', 'text-white'); btn.classList.add('text-slate-300'); }
+            });
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tab}`);
+            if (activeBtn) { activeBtn.classList.add('bg-white/10', 'text-white'); activeBtn.classList.remove('text-slate-300'); }
+        };
+
+        const backdrop = document.getElementById('modal-backdrop');
+        window.closeModal = () => {
+            backdrop.classList.add('opacity-0');
+            setTimeout(() => { backdrop.classList.add('hidden'); backdrop.innerHTML = ''; }, 300);
+        };
+
+        // --- ROBUST DATE FORMATTING (ddmmyyyy) ---
+        function formatDateDDMMYYYY(excelDate) {
+            if (!excelDate) return "";
+
+            let date;
+
+            // Handle Excel Serial Number (Number)
+            if (typeof excelDate === 'number') {
+                const utc_days = Math.floor(excelDate - 25569);
+                const utc_value = utc_days * 86400;
+                date = new Date(utc_value * 1000);
+            }
+            // Handle String Date
+            else {
+                date = new Date(excelDate);
+            }
+
+            // Check if date is valid
+            if (isNaN(date.getTime())) return excelDate; // Return original if parsing failed
+
+            const d = String(date.getDate()).padStart(2, '0');
+            const m = String(date.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
+            const y = date.getFullYear();
+
+            return `${d}${m}${y}`;
+        }
+
+        // --- FILE UPLOAD & PROCESSING ---
+        window.processFile = (input, type) => {
+            const file = input.files[0];
+            if (!file) return;
+            toggleLoader(true);
+            const reader = new FileReader();
+
+            reader.onload = async (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+
+                    // CRITICAL: Reference to the SUBCOLLECTION
+                    const colRef = collection(db, "elections", electionDocId, type);
+
+                    let count = 0;
+                    for (const row of json) {
+                        try {
+                            let docData = {};
+
+                            if (type === 'officers') {
+                                docData = {
+                                    officerId: String(row['officerid'] || '').trim(),
+                                    name: String(row['name'] || '').trim(),
+                                    boothNo: String(row['boothno'] || '').trim(),
+                                    role: String(row['role'] || '').trim(),
+                                    email: String(row['email'] || '').trim(),
+                                    phone: String(row['phone'] || '').trim(),
+                                    dob: formatDateDDMMYYYY(row['dob']), // Safe formatting
+                                    username: String(row['username'] || '').trim(),
+                                    password: String(row['password'] || '').trim()
+                                };
+                            } else if (type === 'voters') {
+                                docData = {
+                                    voterId: String(row['voterid'] || '').trim(),
+                                    name: String(row['name'] || '').trim(),
+                                    email: String(row['email'] || '').trim(),
+                                    phone: String(row['phone'] || '').trim(),
+                                    hasVoted: false
+                                };
+                            }
+
+                            await addDoc(colRef, docData);
+                            count++;
+                        } catch (rowError) {
+                            console.error("Error processing row:", row, rowError);
+                        }
+                    }
+
+                    if (count > 0) {
+                        showToast(`Imported ${count} records`);
+                    } else {
+                        showToast("No valid records found or failed to parse", "error");
+                    }
+                    input.value = '';
+                } catch (err) {
+                    console.error(err);
+                    showToast('Error processing file: ' + err.message, 'error');
+                } finally { toggleLoader(false); }
+            };
+            reader.readAsArrayBuffer(file);
+        };
+
+        // --- MODAL & CRUD LOGIC ---
+        window.openEntityModal = (type, existingData = null) => {
+            backdrop.classList.remove('hidden');
+            setTimeout(() => backdrop.classList.remove('opacity-0'), 10);
+            const isEdit = !!existingData;
+            const title = isEdit ? `Edit ${type.slice(0, -1)}` : `Add New ${type.slice(0, -1)}`;
+            const colorClass = type === 'officers' ? 'text-blue-400' : (type === 'candidates' ? 'text-amber-400' : 'text-emerald-400');
+            const btnClass = type === 'officers' ? 'bg-blue-600 hover:bg-blue-500' : (type === 'candidates' ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500');
+
+            let fieldsHtml = '';
+            if (type === 'officers') {
+                fieldsHtml = `<div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-xs text-slate-400 mb-1">Officer ID</label><input type="text" id="inp-id" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.officerId || ''}" ${isEdit ? 'readonly' : ''}></div>
+                    <div><label class="block text-xs text-slate-400 mb-1">Name</label><input type="text" id="inp-name" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.name || ''}"></div>
+                    <div><label class="block text-xs text-slate-400 mb-1">Booth No</label><input type="text" id="inp-booth" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.boothNo || ''}"></div>
+                    <div><label class="block text-xs text-slate-400 mb-1">Role</label><input type="text" id="inp-role" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.role || ''}"></div>
+                    <div><label class="block text-xs text-slate-400 mb-1">Email</label><input type="email" id="inp-email" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.email || ''}"></div>
+                    <div><label class="block text-xs text-slate-400 mb-1">Phone</label><input type="text" id="inp-phone" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.phone || ''}"></div>
+                    <div><label class="block text-xs text-slate-400 mb-1">DOB (ddmmyyyy)</label><input type="text" id="inp-dob" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.dob || ''}" placeholder="ddmmyyyy"></div>
+                    <div><label class="block text-xs text-slate-400 mb-1">Username</label><input type="text" id="inp-user" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.username || ''}"></div>
+                    <div class="col-span-2"><label class="block text-xs text-slate-400 mb-1">Password</label><input type="text" id="inp-pass" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.password || ''}"></div>
+                </div>`;
+            } else if (type === 'candidates') {
+                fieldsHtml = `<div class="grid grid-cols-1 gap-4">
+                    <div><label class="block text-xs text-slate-400 mb-1">Candidate Name</label><input type="text" id="inp-name" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.name || ''}"></div>
+                    <div><label class="block text-xs text-slate-400 mb-1">Party</label><input type="text" id="inp-party" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.party || ''}"></div>
+                    <div><label class="block text-xs text-slate-400 mb-1">Symbol (Emoji)</label><input type="text" id="inp-symbol" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.symbol || ''}"></div>
+                </div>`;
+            } else { // Voters
+                fieldsHtml = `<div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-xs text-slate-400 mb-1">Voter ID</label><input type="text" id="inp-id" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.voterId || ''}" ${isEdit ? 'readonly' : ''}></div>
+                    <div><label class="block text-xs text-slate-400 mb-1">Name</label><input type="text" id="inp-name" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.name || ''}"></div>
+                    <div class="col-span-2"><label class="block text-xs text-slate-400 mb-1">Email</label><input type="email" id="inp-email" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.email || ''}"></div>
+                    <div class="col-span-2"><label class="block text-xs text-slate-400 mb-1">Phone</label><input type="text" id="inp-phone" class="w-full bg-black/40 border border-white/10 rounded p-2 text-white" value="${existingData?.phone || ''}"></div>
+                </div>`;
+            }
+
+            backdrop.innerHTML = `<div class="glass-panel w-full max-w-lg rounded-2xl p-6 shadow-2xl transform transition-all scale-100 animate-fade-in relative max-h-[90vh] overflow-y-auto custom-scroll">
+                <button onclick="closeModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+                <h3 class="text-xl font-bold mb-1 ${colorClass}">${title}</h3>
+                <form id="entity-form" onsubmit="handleEntitySubmit(event, '${type}', '${isEdit ? existingData.id : ''}')" class="space-y-4">${fieldsHtml}<div class="pt-4 flex justify-end gap-3"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg text-slate-300 hover:bg-white/5 text-sm transition">Cancel</button><button type="submit" class="${btnClass} px-6 py-2 rounded-lg text-white font-bold text-sm shadow-lg shadow-black/50 transition-all">${isEdit ? 'Update' : 'Create'}</button></div></form>
+            </div>`;
+        };
+
+        window.handleEntitySubmit = async (e, type, id) => {
+            e.preventDefault();
+            if (!electionDocId) { showToast("System Error: Election Context Lost", "error"); return; }
+            toggleLoader(true);
+
+            const colRef = collection(db, "elections", electionDocId, type);
+            try {
+                if (type === 'officers') {
+                    const formData = {
+                        officerId: document.getElementById('inp-id').value.trim(),
+                        name: document.getElementById('inp-name').value.trim(),
+                        boothNo: document.getElementById('inp-booth').value.trim(),
+                        role: document.getElementById('inp-role').value.trim(),
+                        email: document.getElementById('inp-email').value.trim(),
+                        phone: document.getElementById('inp-phone').value.trim(),
+                        dob: document.getElementById('inp-dob').value.trim(),
+                        username: document.getElementById('inp-user').value.trim(),
+                        password: document.getElementById('inp-pass').value
+                    };
+                    if (id) { await updateDoc(doc(db, "elections", electionDocId, type, id), formData); showToast("Updated"); }
+                    else { await addDoc(colRef, formData); showToast("Created"); }
+                } else if (type === 'candidates') {
+                    const formData = {
+                        name: document.getElementById('inp-name').value.trim(),
+                        party: document.getElementById('inp-party').value.trim(),
+                        symbol: document.getElementById('inp-symbol').value.trim()
+                    };
+                    if (id) { await updateDoc(doc(db, "elections", electionDocId, type, id), formData); showToast("Updated"); }
+                    else { await addDoc(colRef, formData); showToast("Created"); }
+                } else {
+                    const formData = {
+                        voterId: document.getElementById('inp-id').value.trim(),
+                        name: document.getElementById('inp-name').value.trim(),
+                        email: document.getElementById('inp-email').value.trim(),
+                        phone: document.getElementById('inp-phone').value.trim(),
+                        hasVoted: false
+                    };
+                    if (id) { await updateDoc(doc(db, "elections", electionDocId, type, id), formData); showToast("Updated"); }
+                    else { await addDoc(colRef, formData); showToast("Created"); }
+                }
+                closeModal();
+            } catch (error) {
+                console.error(error);
+                showToast('Error: ' + error.message, 'error');
+            } finally { toggleLoader(false); }
+        };
+
+        window.confirmDelete = (id, type) => {
+            backdrop.classList.remove('hidden'); setTimeout(() => backdrop.classList.remove('opacity-0'), 10);
+            backdrop.innerHTML = `<div class="glass-panel w-full max-w-sm rounded-2xl p-6 shadow-2xl text-center animate-fade-in"><h3 class="text-lg font-bold text-white mb-2">Delete Record?</h3><div class="flex justify-center gap-3"><button onclick="closeModal()" class="px-5 py-2 rounded-lg border border-white/10 hover:bg-white/5 text-sm transition">Cancel</button><button onclick="executeDelete('${id}', '${type}')" class="bg-red-600 hover:bg-red-500 px-5 py-2 rounded-lg text-white font-bold text-sm shadow-lg transition">Delete</button></div></div>`;
+        };
+
+        window.executeDelete = async (id, type) => {
+            toggleLoader(true);
+            try {
+                const docRef = doc(db, "elections", electionDocId, type, id);
+                await deleteDoc(docRef);
+                showToast('Deleted'); closeModal();
+            } catch (error) { showToast('Error deleting', 'error'); } finally { toggleLoader(false); }
+        };
+
+        // --- DATA LISTENERS ---
+        function setupListeners() {
+            // Officers Subcollection
+            onSnapshot(collection(db, "elections", electionDocId, "officers"), (s) => {
+                const t = document.getElementById('list-officers'); const e = document.getElementById('empty-officers'); t.innerHTML = '';
+                if (s.empty) e.classList.remove('hidden'); else e.classList.add('hidden');
+                s.forEach(d => {
+                    const r = d.data();
+                    t.innerHTML += `<tr class="hover:bg-white/5 group"><td class="p-4 font-mono text-xs text-slate-400">${r.officerId}</td><td class="p-4 font-medium text-white">${r.name}</td><td class="p-4"><span class="bg-slate-800 px-2 py-1 rounded text-xs border border-white/10">${r.boothNo || '-'}</span></td><td class="p-4 text-slate-300 text-xs">${r.role}</td><td class="p-4 text-slate-300 text-xs font-mono">${r.dob}</td><td class="p-4 text-right"><button onclick='openEntityModal("officers", ${JSON.stringify({ ...r, id: d.id })})' class="text-blue-400 hover:text-blue-300 mr-3"><i class="fa-solid fa-pen"></i></button><button onclick="confirmDelete('${d.id}', 'officers')" class="text-red-400 hover:text-red-300"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+                });
+                document.getElementById('stat-officers').innerText = s.size;
+            });
+
+            // Voters Subcollection
+            onSnapshot(collection(db, "elections", electionDocId, "voters"), (s) => {
+                const t = document.getElementById('list-voters'); const e = document.getElementById('empty-voters'); t.innerHTML = '';
+                if (s.empty) e.classList.remove('hidden'); else e.classList.add('hidden');
+                s.forEach(d => {
+                    const r = d.data();
+                    t.innerHTML += `<tr class="hover:bg-white/5 group"><td class="p-4 font-mono text-xs text-slate-400">${r.voterId}</td><td class="p-4 font-medium text-white">${r.name}</td><td class="p-4 text-slate-300 text-xs">${r.email}</td><td class="p-4 text-slate-300 text-xs">${r.phone}</td><td class="p-4 text-right"><button onclick='openEntityModal("voters", ${JSON.stringify({ ...r, id: d.id })})' class="text-emerald-400 hover:text-emerald-300 mr-3"><i class="fa-solid fa-pen"></i></button><button onclick="confirmDelete('${d.id}', 'voters')" class="text-red-400 hover:text-red-300"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+                });
+                document.getElementById('stat-voters').innerText = s.size;
+            });
+
+            // Candidates Subcollection
+            onSnapshot(collection(db, "elections", electionDocId, "candidates"), (s) => {
+                const t = document.getElementById('list-candidates'); const e = document.getElementById('empty-candidates'); t.innerHTML = '';
+                if (s.empty) e.classList.remove('hidden'); else e.classList.add('hidden');
+                s.forEach(d => {
+                    const r = d.data();
+                    t.innerHTML += `<tr class="hover:bg-white/5 group"><td class="p-4 font-medium text-white">${r.name}</td><td class="p-4 text-slate-300">${r.party || 'Independent'}</td><td class="p-4 text-2xl">${r.symbol || '🏷️'}</td><td class="p-4 text-right"><button onclick='openEntityModal("candidates", ${JSON.stringify({ ...r, id: d.id })})' class="text-amber-400 hover:text-amber-300 mr-3"><i class="fa-solid fa-pen"></i></button><button onclick="confirmDelete('${d.id}', 'candidates')" class="text-red-400 hover:text-red-300"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+                });
+                document.getElementById('stat-candidates').innerText = s.size;
+            });
+        }
+    </script>
+</body>
+
+</html>

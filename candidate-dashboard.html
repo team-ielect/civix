@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Candidate Dashboard | NOVA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;600&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Space Grotesk', 'sans-serif'] },
+                    colors: { deep: '#030014', glass: "rgba(255, 255, 255, 0.03)", glassBorder: "rgba(255, 255, 255, 0.08)" },
+                    animation: { 'fade-in-up': 'fadeInUp 0.6s ease-out forwards', 'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite' },
+                    keyframes: { fadeInUp: { '0%': { opacity: '0', transform: 'translateY(20px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } } }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #030014;
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(20, 20, 35, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0a0a1a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        .skeleton {
+            background: #1f1f2e;
+            background-image: linear-gradient(to right, #1f1f2e 0%, #2a2a3e 20%, #1f1f2e 40%, #1f1f2e 100%);
+            background-repeat: no-repeat;
+            background-size: 2000px 100%;
+            animation: shimmer 1.5s infinite linear;
+            color: transparent;
+            border-radius: 6px;
+            display: inline-block;
+            width: 100%;
+        }
+
+        @keyframes shimmer {
+            0% {
+                background-position: -1000px 0;
+            }
+
+            100% {
+                background-position: 1000px 0;
+            }
+        }
+    </style>
+</head>
+
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <header
+            class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 animate-fade-in-up">
+            <div class="w-full md:w-auto">
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/20 shrink-0">
+                        <i class="fa-solid fa-user-tie text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-display font-bold text-2xl md:text-3xl text-white tracking-tight">Candidate
+                            Portal</h1>
+                        <p class="text-slate-400 text-xs md:text-sm font-medium">Nomination & Profile Center</p>
+                    </div>
+                </div>
+            </div>
+            <a href="login.html"
+                class="glass-card px-5 py-2.5 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/10 transition-all duration-300 flex items-center gap-2 group w-full md:w-auto justify-center">
+                <i class="fa-solid fa-arrow-right-from-bracket group-hover:-translate-x-1 transition-transform"></i>
+                Logout
+            </a>
+        </header>
+
+        <!-- Top Status Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 mb-8">
+            <!-- Status -->
+            <div
+                class="glass-card p-5 md:p-6 rounded-2xl relative overflow-hidden group hover:border-amber-500/30 transition-all duration-300">
+                <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-amber-400 to-orange-600"></div>
+                <div class="text-slate-400 text-[10px] md:text-xs font-bold uppercase tracking-widest mb-2">Nomination
+                    Status</div>
+                <div id="status-loader" class="skeleton h-8 w-3/4"></div>
+                <div id="status-content"
+                    class="hidden text-2xl md:text-3xl font-display font-bold tracking-tight flex items-center gap-2">
+                </div>
+            </div>
+            <!-- Party -->
+            <div
+                class="glass-card p-5 md:p-6 rounded-2xl relative overflow-hidden group hover:border-blue-500/30 transition-all duration-300">
+                <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-blue-400 to-indigo-600"></div>
+                <div class="text-slate-400 text-[10px] md:text-xs font-bold uppercase tracking-widest mb-2">Party
+                    Affiliation</div>
+                <div id="party-loader" class="skeleton h-8 w-1/2"></div>
+                <div id="party-content"
+                    class="hidden text-lg md:text-xl font-display font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-flag text-blue-400"></i> <span id="party-text">--</span>
+                </div>
+            </div>
+            <!-- Election Code -->
+            <div
+                class="glass-card p-5 md:p-6 rounded-2xl relative overflow-hidden group hover:border-purple-500/30 transition-all duration-300">
+                <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-purple-400 to-fuchsia-600"></div>
+                <div class="text-slate-400 text-[10px] md:text-xs font-bold uppercase tracking-widest mb-2">Election
+                    Code</div>
+                <div id="ec-loader" class="skeleton h-8 w-2/3 md:w-1/2"></div>
+                <div id="ec-content"
+                    class="hidden text-sm md:text-xl font-mono text-white flex items-center gap-2 break-all">
+                    <i class="fa-solid fa-fingerprint text-purple-400 shrink-0"></i> <span id="ec-text">--</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN PROFILE DETAILS SECTION -->
+        <div class="glass-card rounded-2xl p-4 md:p-8 mb-8 animate-fade-in-up" style="animation-delay: 0.2s;">
+            <div
+                class="flex flex-col md:flex-row md:items-center justify-between mb-6 md:mb-8 border-b border-white/10 pb-4 gap-4">
+                <h2 class="font-display font-bold text-lg md:text-xl text-white"><i
+                        class="fa-solid fa-id-card mr-2 text-blue-400"></i>Candidate Profile Details</h2>
+                <span
+                    class="text-[10px] md:text-xs px-3 py-1 rounded bg-white/5 text-slate-400 border border-white/5 w-fit">Verified
+                    Records</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-x-6 md:gap-x-12 gap-y-6">
+                <!-- Fields -->
+                <div class="group"><label
+                        class="text-slate-500 text-[10px] md:text-xs font-bold uppercase tracking-wider mb-1 block">Full
+                        Name</label>
+                    <div class="skeleton h-9 rounded w-full md:w-2/3" id="load-name"></div>
+                    <div id="val-name"
+                        class="hidden text-base md:text-lg font-semibold text-white group-hover:text-blue-300 transition-colors">
+                        --</div>
+                </div>
+                <div class="group"><label
+                        class="text-slate-500 text-[10px] md:text-xs font-bold uppercase tracking-wider mb-1 block">Username</label>
+                    <div class="skeleton h-9 rounded w-full md:w-1/2" id="load-username"></div>
+                    <div id="val-username" class="hidden text-base md:text-lg text-slate-300 font-mono">--</div>
+                </div>
+                <div class="group"><label
+                        class="text-slate-500 text-[10px] md:text-xs font-bold uppercase tracking-wider mb-1 block">Date
+                        of Birth</label>
+                    <div class="skeleton h-9 rounded w-full md:w-1/3" id="load-dob"></div>
+                    <div id="val-dob" class="hidden text-base md:text-lg text-slate-200">--</div>
+                </div>
+                <div class="group"><label
+                        class="text-slate-500 text-[10px] md:text-xs font-bold uppercase tracking-wider mb-1 block">Party
+                        Name</label>
+                    <div class="skeleton h-9 rounded w-full md:w-1/2" id="load-party-detail"></div>
+                    <div id="val-party-detail" class="hidden text-base md:text-lg font-semibold text-blue-300">--</div>
+                </div>
+                <div class="group"><label
+                        class="text-slate-500 text-[10px] md:text-xs font-bold uppercase tracking-wider mb-1 block">Election
+                        Symbol</label>
+                    <div class="skeleton h-9 rounded w-full md:w-1/3" id="load-symbol"></div>
+                    <div id="val-symbol" class="hidden text-base md:text-lg text-slate-200">--</div>
+                </div>
+                <div class="group"><label
+                        class="text-slate-500 text-[10px] md:text-xs font-bold uppercase tracking-wider mb-1 block">Phone
+                        Number</label>
+                    <div class="skeleton h-9 rounded w-full md:w-1/2" id="load-phone"></div>
+                    <div id="val-phone" class="hidden text-base md:text-lg text-slate-200">--</div>
+                </div>
+                <div class="group"><label
+                        class="text-slate-500 text-[10px] md:text-xs font-bold uppercase tracking-wider mb-1 block">Email
+                        Address</label>
+                    <div class="skeleton h-9 rounded w-full md:w-3/4" id="load-email"></div>
+                    <div id="val-email" class="hidden text-sm md:text-lg text-slate-200 break-all">--</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Announcements Section -->
+        <div class="glass-card rounded-2xl p-4 md:p-6 animate-fade-in-up" style="animation-delay: 0.4s;">
+            <h3 class="font-bold text-lg mb-4 text-slate-200 flex items-center gap-2">
+                <span class="bg-fuchsia-500/20 text-fuchsia-400 p-2 rounded-lg"><i
+                        class="fa-solid fa-bullhorn"></i></span> Official Announcements
+            </h3>
+            <div id="announcements-list" class="space-y-3">
+                <div class="flex gap-4 items-start">
+                    <div class="skeleton w-12 h-12 rounded-full flex-shrink-0"></div>
+                    <div class="flex-1 space-y-2">
+                        <div class="skeleton h-4 w-3/4"></div>
+                        <div class="skeleton h-4 w-1/2"></div>
+                    </div>
+                </div>
+                <div class="flex gap-4 items-start opacity-70">
+                    <div class="skeleton w-12 h-12 rounded-full flex-shrink-0"></div>
+                    <div class="flex-1 space-y-2">
+                        <div class="skeleton h-4 w-full"></div>
+                        <div class="skeleton h-4 w-1/3"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN SCRIPT -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getFirestore, collection, getDocs, query, where, orderBy } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCSPyZQDi1VmkvDWOXZngeVcgfnghLGj9Y", authDomain: "ielect-pcs.firebaseapp.com", projectId: "ielect-pcs", storageBucket: "ielect-pcs.firebasestorage.app", messagingSenderId: "487209895894", appId: "1:487209895894:web:6d0bcc2e5b50ae226bc677"
+        };
+        const db = getFirestore(initializeApp(firebaseConfig));
+
+        const ui = {
+            statusLoader: document.getElementById('status-loader'), statusContent: document.getElementById('status-content'),
+            partyLoader: document.getElementById('party-loader'), partyContent: document.getElementById('party-content'), partyText: document.getElementById('party-text'),
+            ecLoader: document.getElementById('ec-loader'), ecContent: document.getElementById('ec-content'), ecText: document.getElementById('ec-text'),
+            loadName: document.getElementById('load-name'), valName: document.getElementById('val-name'),
+            loadUser: document.getElementById('load-username'), valUser: document.getElementById('val-username'),
+            loadDob: document.getElementById('load-dob'), valDob: document.getElementById('val-dob'),
+            loadParty: document.getElementById('load-party-detail'), valParty: document.getElementById('val-party-detail'),
+            loadSymbol: document.getElementById('load-symbol'), valSymbol: document.getElementById('val-symbol'),
+            loadPhone: document.getElementById('load-phone'), valPhone: document.getElementById('val-phone'),
+            loadEmail: document.getElementById('load-email'), valEmail: document.getElementById('val-email'),
+            announceList: document.getElementById('announcements-list')
+        };
+
+        function reveal(loaderId, valueId, value) {
+            const loader = document.getElementById(loaderId);
+            const val = document.getElementById(valueId);
+            if (loader) loader.classList.add('hidden');
+            if (val) {
+                val.classList.remove('hidden');
+                val.classList.add('animate-fade-in-up');
+                val.innerText = value || '--';
+            }
+        }
+
+        function formatFirestoreDate(timestamp) {
+            if (!timestamp) return 'Just now';
+            const date = timestamp.seconds ? new Date(timestamp.seconds * 1000) : new Date(timestamp);
+            return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+
+        async function initDashboard() {
+            try {
+                // 1. Get Session Data
+                const role = sessionStorage.getItem('role');
+                const electionDocId = sessionStorage.getItem('electionDocId');
+                const electionCode = sessionStorage.getItem('electionCode');
+
+                // Try to get user data from session first (for instant UI), but verify with DB
+                let sessionUser = null;
+                try { sessionUser = JSON.parse(sessionStorage.getItem('user')); } catch (e) { }
+
+                // 2. Fetch Candidate Data from Nested Collection
+                // elections/{id}/candidates -> where username == session.username
+                let userData = {};
+
+                if (role === 'candidate' && electionDocId && sessionUser && sessionUser.username) {
+                    const candidatesRef = collection(db, "elections", electionDocId, "candidates");
+                    const q = query(candidatesRef, where("username", "==", sessionUser.username));
+                    const snap = await getDocs(q);
+
+                    if (!snap.empty) {
+                        userData = snap.docs[0].data();
+                        // Update session with freshest data (especially status)
+                        sessionStorage.setItem('user', JSON.stringify(userData));
+                    } else {
+                        console.error("Candidate document not found in nested collection.");
+                        alert("Candidate record not found. Please contact support.");
+                        window.location.href = 'login.html';
+                        return;
+                    }
+                } else {
+                    console.warn("Invalid session or missing election ID");
+                    window.location.href = 'login.html';
+                    return;
+                }
+
+                // 3. Populate UI with fetched data
+
+                // Status
+                ui.statusLoader.classList.add('hidden');
+                ui.statusContent.classList.remove('hidden');
+                ui.statusContent.classList.add('animate-fade-in-up');
+                let statusIcon = 'fa-clock', statusColor = 'text-amber-400 animate-pulse';
+                if (userData.status === 'Approved') { statusIcon = 'fa-check-circle'; statusColor = 'text-emerald-400'; }
+                else if (userData.status === 'Rejected') { statusIcon = 'fa-circle-xmark'; statusColor = 'text-red-500'; }
+                ui.statusContent.innerHTML = `<i class="fa-solid ${statusIcon} ${statusColor} mr-2"></i> <span class="${statusColor}">${userData.status || 'Pending'}</span>`;
+
+                // Party
+                ui.partyLoader.classList.add('hidden'); ui.partyContent.classList.remove('hidden'); ui.partyContent.classList.add('animate-fade-in-up');
+                ui.partyText.innerText = userData.party || 'Independent';
+
+                // Election Code
+                ui.ecLoader.classList.add('hidden'); ui.ecContent.classList.remove('hidden'); ui.ecContent.classList.add('animate-fade-in-up');
+                ui.ecText.innerText = electionCode || 'N/A';
+
+                // Details
+                reveal('load-name', 'val-name', userData.name);
+                reveal('load-username', 'val-username', userData.username);
+                reveal('load-dob', 'val-dob', userData.dob);
+                reveal('load-party-detail', 'val-party-detail', userData.party);
+                reveal('load-symbol', 'val-symbol', userData.symbol);
+                reveal('load-phone', 'val-phone', userData.phone);
+                reveal('load-email', 'val-email', userData.email);
+
+                // 4. Load Announcements
+                await loadAnnouncements(electionDocId);
+
+            } catch (error) {
+                console.error("Dashboard Error:", error);
+                if (ui.statusLoader) {
+                    ui.statusLoader.innerText = "Error loading profile";
+                    ui.statusLoader.classList.remove('skeleton');
+                    ui.statusLoader.classList.add('text-red-400');
+                }
+            }
+        }
+
+        async function loadAnnouncements(electionDocId) {
+            try {
+                // UPDATE: Nested Collection Path
+                const q = query(
+                    collection(db, "elections", electionDocId, "announcements"),
+                    orderBy("timestamp", "desc")
+                );
+                const snap = await getDocs(q);
+                ui.announceList.innerHTML = '';
+
+                if (snap.empty) {
+                    ui.announceList.innerHTML = `<div class="text-center py-8 opacity-50"><p class="text-slate-400 text-sm">No announcements at this time.</p></div>`;
+                    return;
+                }
+
+                let html = '';
+                snap.forEach(doc => {
+                    const data = doc.data();
+                    html += `
+                        <div class="group flex gap-4 p-3 md:p-4 rounded-xl hover:bg-white/5 transition-colors border border-transparent hover:border-white/5 animate-fade-in-up">
+                            <div class="flex-shrink-0 w-10 h-10 md:w-12 md:h-12 rounded-full bg-fuchsia-500/20 text-fuchsia-400 flex items-center justify-center text-lg md:text-xl group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-bell"></i>
+                            </div>
+                            <div class="flex-1">
+                                <p class="text-slate-200 font-medium text-sm md:text-base leading-relaxed">${data.message || 'No message content'}</p>
+                                <div class="mt-2 text-[10px] md:text-xs text-slate-500 font-mono flex items-center gap-2">
+                                    <i class="fa-regular fa-calendar"></i> ${formatFirestoreDate(data.timestamp)}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                ui.announceList.innerHTML = html;
+
+            } catch (error) {
+                console.error("Announcement Error:", error);
+                ui.announceList.innerHTML = `<div class="text-red-400 text-sm p-4 bg-red-500/10 rounded-lg">Failed to load announcements.</div>`;
+            }
+        }
+
+        // Start
+        initDashboard();
+    </script>
+</body>
+
+</html>

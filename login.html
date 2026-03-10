@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Login | NOVA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Space Grotesk', 'sans-serif'] },
+                    colors: { deep: '#030014', nova: { purple: '#7c3aed', pink: '#d946ef', dark: '#0f172a', orange: '#f97316' } },
+                    zIndex: { 'modal': '60', 'toast': '70', 'popup': '100' }
+                }
+            }
+        }
+    </script>
+    <style>
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background-color: #030014;
+            color: #fff;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s;
+        }
+
+        .role-card:hover {
+            background: rgba(255, 255, 255, 0.07);
+            transform: translateY(-4px);
+            border-color: #d946ef;
+            box-shadow: 0 10px 40px -10px rgba(217, 70, 239, 0.3);
+        }
+
+        /* Specific hover for Candidate */
+        .role-card:hover[data-role="candidate"] {
+            border-color: #f97316;
+            box-shadow: 0 10px 40px -10px rgba(249, 115, 22, 0.3);
+        }
+
+        .input-field {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            transition: all 0.3s;
+        }
+
+        .input-field:focus {
+            background: rgba(0, 0, 0, 0.6);
+            border-color: #d946ef;
+            outline: none;
+            box-shadow: 0 0 0 4px rgba(217, 70, 239, 0.1);
+        }
+
+        .candidate-input:focus {
+            border-color: #f97316;
+            box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.1);
+        }
+
+        /* Modal Transitions */
+        .modal-enter {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+
+        .modal-enter-active {
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 300ms, transform 300ms;
+        }
+
+        .modal-exit {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .modal-exit-active {
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 200ms, transform 200ms;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(15px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-in-up {
+            animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .spinner {
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-left-color: #d946ef;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 0.8s linear infinite;
+            display: inline-block;
+        }
+
+        .spinner-orange {
+            border-left-color: #f97316;
+        }
+    </style>
+</head>
+
+<body class="antialiased selection:bg-pink-500 selection:text-white">
+    <!-- Background Effects -->
+    <div class="fixed top-0 left-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
+        <div class="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-purple-600/20 rounded-full blur-[120px]">
+        </div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-pink-600/20 rounded-full blur-[120px]">
+        </div>
+        <div class="absolute top-[40%] left-[40%] w-[400px] h-[400px] bg-orange-600/10 rounded-full blur-[100px]"></div>
+    </div>
+
+    <!-- Home Button -->
+    <button onclick="goHome()"
+        class="fixed top-4 right-4 z-50 glass-card px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white transition-all flex items-center gap-2 group">
+        <i class="fa-solid fa-house group-hover:-translate-x-1 transition-transform"></i>
+        <span class="hidden sm:inline">Home</span>
+    </button>
+
+    <main class="relative z-10 w-full flex flex-col min-h-screen">
+        <div class="flex-1 flex flex-col justify-center items-center w-full px-4 py-8">
+            <div class="w-full max-w-7xl mx-auto flex flex-col items-center justify-center">
+                <div class="text-center mb-8 animate-fade-in-up">
+                    <h1
+                        class="font-display text-4xl md:text-5xl font-bold mb-2 bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">
+                        System Access</h1>
+                    <p class="text-slate-400">Select your role to authenticate</p>
+                </div>
+
+                <!-- ROLE SELECTION -->
+                <div id="role-selection"
+                    class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 w-full max-w-6xl animate-fade-in-up">
+
+                    <!-- Admin -->
+                    <button onclick="openAuth('admin')"
+                        class="role-card glass-card p-6 md:p-8 rounded-2xl text-center group flex flex-col items-center justify-center h-full">
+                        <div
+                            class="w-16 h-16 rounded-full bg-violet-500/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-user-shield text-2xl md:text-3xl text-violet-400"></i>
+                        </div>
+                        <h3 class="font-bold text-lg text-white">Administrator</h3>
+                        <p class="text-[10px] md:text-xs text-slate-400 mt-2 uppercase tracking-wider">System Control
+                        </p>
+                    </button>
+
+                    <!-- Officer -->
+                    <button onclick="openAuth('officer')"
+                        class="role-card glass-card p-6 md:p-8 rounded-2xl text-center group flex flex-col items-center justify-center h-full">
+                        <div
+                            class="w-16 h-16 rounded-full bg-blue-500/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-user-tie text-2xl md:text-3xl text-blue-400"></i>
+                        </div>
+                        <h3 class="font-bold text-lg text-white">Officer</h3>
+                        <p class="text-[10px] md:text-xs text-slate-400 mt-2 uppercase tracking-wider">Verification &
+                            Ops</p>
+                    </button>
+
+                    <!-- Voter -->
+                    <button onclick="openAuth('voter')"
+                        class="role-card glass-card p-6 md:p-8 rounded-2xl text-center group flex flex-col items-center justify-center h-full">
+                        <div
+                            class="w-16 h-16 rounded-full bg-emerald-500/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-users text-2xl md:text-3xl text-emerald-400"></i>
+                        </div>
+                        <h3 class="font-bold text-lg text-white">Voter</h3>
+                        <p class="text-[10px] md:text-xs text-slate-400 mt-2 uppercase tracking-wider">Ballot Access</p>
+                    </button>
+
+                    <!-- Candidate (New) -->
+                    <button onclick="openAuth('candidate')" data-role="candidate"
+                        class="role-card glass-card p-6 md:p-8 rounded-2xl text-center group flex flex-col items-center justify-center h-full border-orange-500/20">
+                        <div
+                            class="w-16 h-16 rounded-full bg-orange-500/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-star text-2xl md:text-3xl text-orange-400"></i>
+                        </div>
+                        <h3 class="font-bold text-lg text-white">Candidate</h3>
+                        <p class="text-[10px] md:text-xs text-slate-400 mt-2 uppercase tracking-wider">Nomination</p>
+                    </button>
+                </div>
+
+                <!-- AUTH CARD -->
+                <div id="auth-card" class="hidden w-full max-w-md animate-fade-in-up relative z-20 mt-4">
+                    <div class="glass-card p-6 md:p-8 rounded-2xl border-t border-white/10">
+                        <button onclick="goBack()"
+                            class="absolute top-4 left-4 text-slate-400 hover:text-white transition-colors text-xs font-medium flex items-center gap-1">
+                            <i class="fa-solid fa-arrow-left"></i> <span>Back</span></button>
+                        <h2 id="form-title"
+                            class="text-xl md:text-2xl font-display font-bold mb-6 text-center mt-4 text-white">Login
+                        </h2>
+
+                        <form id="login-form" class="space-y-4">
+                            <!-- Election Code (Shared) -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1.5 ml-1">Election
+                                    Code</label>
+                                <input type="text" id="login-ec"
+                                    class="input-field w-full p-3 rounded-lg text-sm uppercase font-mono"
+                                    placeholder="e.g. X7A2" autocomplete="off" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1.5 ml-1">Username /
+                                    ID</label>
+                                <input type="text" id="login-user" class="input-field w-full p-3 rounded-lg text-sm"
+                                    required autocomplete="username">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1.5 ml-1">Password</label>
+                                <input type="password" id="login-pass" class="input-field w-full p-3 rounded-lg text-sm"
+                                    required autocomplete="current-password">
+                            </div>
+                            <button type="submit" id="login-btn"
+                                class="w-full bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-bold py-3 rounded-lg transition-all shadow-lg shadow-purple-500/30 flex items-center justify-center gap-2 text-sm uppercase tracking-wide">
+                                <span>Authenticate</span>
+                            </button>
+                        </form>
+
+                        <!-- Candidate Registration Link (Only visible for Candidate) -->
+                        <div id="candidate-register-link" class="hidden mt-6 text-center border-t border-white/5 pt-4">
+                            <p class="text-sm text-slate-400 mb-2">Running for election?</p>
+                            <button onclick="openNominationModal()"
+                                class="text-orange-400 font-semibold text-sm hover:text-orange-300 transition-colors flex items-center justify-center gap-2 mx-auto">
+                                <i class="fa-solid fa-file-signature"></i> Fill Nomination Form
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- FULL SCREEN NOMINATION MODAL -->
+    <div id="nomination-modal" class="fixed inset-0 z-popup hidden flex items-center justify-center p-0 sm:p-4">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity" onclick="closeNominationModal()">
+        </div>
+
+        <!-- Modal Content -->
+        <div class="relative bg-[#030014] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-2xl overflow-y-auto rounded-none sm:rounded-2xl border border-white/10 shadow-2xl transform transition-all duration-300 scale-95 opacity-0"
+            id="nomination-content">
+
+            <!-- Header -->
+            <div
+                class="sticky top-0 z-10 bg-[#030014]/95 backdrop-blur-md p-6 border-b border-white/10 flex justify-between items-center">
+                <div>
+                    <h2 class="text-2xl font-display font-bold text-white">Nomination Form</h2>
+                    <p class="text-xs text-orange-400 font-mono mt-1">CANDIDATE REGISTRATION</p>
+                </div>
+                <button onclick="closeNominationModal()"
+                    class="text-slate-400 hover:text-white transition-colors bg-white/5 p-2 rounded-full">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Form Body -->
+            <div class="p-6 sm:p-8">
+                <form id="nomination-form" class="space-y-5">
+
+                    <!-- Section 1: Election Details -->
+                    <div class="space-y-4">
+                        <h3
+                            class="text-xs font-bold text-slate-500 uppercase tracking-widest border-b border-white/5 pb-2">
+                            Election Details</h3>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1 ml-1">Election ID</label>
+                            <input type="text" id="reg-ec"
+                                class="input-field candidate-input w-full p-3 rounded-lg text-sm uppercase font-mono"
+                                placeholder="Enter Election Code" required>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Personal Details -->
+                    <div class="space-y-4">
+                        <h3
+                            class="text-xs font-bold text-slate-500 uppercase tracking-widest border-b border-white/5 pb-2 mt-4">
+                            Personal Details</h3>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1 ml-1">Full Name</label>
+                            <input type="text" id="reg-name"
+                                class="input-field candidate-input w-full p-3 rounded-lg text-sm" placeholder="John Doe"
+                                required>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1 ml-1">Date of Birth</label>
+                                <input type="date" id="reg-dob"
+                                    class="input-field candidate-input w-full p-3 rounded-lg text-sm text-slate-300"
+                                    required>
+                                <p class="text-[10px] text-slate-500 mt-1">Must be above 20 years.</p>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1 ml-1">Phone Number</label>
+                                <input type="tel" id="reg-phone"
+                                    class="input-field candidate-input w-full p-3 rounded-lg text-sm"
+                                    placeholder="+1 234 567 8900" required>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1 ml-1">Email Address</label>
+                            <input type="email" id="reg-email"
+                                class="input-field candidate-input w-full p-3 rounded-lg text-sm"
+                                placeholder="candidate@example.com" required>
+                        </div>
+                    </div>
+
+                    <!-- Section 3: Account & Party -->
+                    <div class="space-y-4">
+                        <h3
+                            class="text-xs font-bold text-slate-500 uppercase tracking-widest border-b border-white/5 pb-2 mt-4">
+                            Political & Account</h3>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1 ml-1">Party Name</label>
+                                <input type="text" id="reg-party"
+                                    class="input-field candidate-input w-full p-3 rounded-lg text-sm"
+                                    placeholder="e.g. Future Party" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1 ml-1">Symbol</label>
+                                <input type="text" id="reg-symbol"
+                                    class="input-field candidate-input w-full p-3 rounded-lg text-sm"
+                                    placeholder="e.g. Sun, Lotus, Tiger" required>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1 ml-1">Desired Username</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-3 text-slate-500"><i class="fa-solid fa-at"></i></span>
+                                <input type="text" id="reg-user"
+                                    class="input-field candidate-input w-full p-3 pl-10 rounded-lg text-sm"
+                                    placeholder="username" required>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1 ml-1">Password</label>
+                            <input type="password" id="reg-pass"
+                                class="input-field candidate-input w-full p-3 rounded-lg text-sm"
+                                placeholder="Create a strong password" required>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="pt-4 mt-6">
+                        <button type="submit" id="reg-btn"
+                            class="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold py-3.5 rounded-lg transition-all shadow-lg shadow-orange-500/20 flex items-center justify-center gap-2 text-sm uppercase tracking-wide">
+                            <span>Submit Nomination</span>
+                        </button>
+                        <p class="text-[10px] text-center text-slate-500 mt-3">
+                            By submitting, you declare that the information provided is true.
+                        </p>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast"
+        class="fixed bottom-5 left-1/2 transform -translate-x-1/2 md:left-auto md:right-5 md:translate-x-0 glass-card border-l-4 border-red-500 px-6 py-4 rounded-lg shadow-2xl z-[150] hidden flex items-center gap-3 transition-all">
+        <i id="toast-icon" class="fa-solid fa-circle-exclamation text-red-400"></i>
+        <span id="toast-msg" class="text-sm font-medium text-white"></span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getFirestore, collection, query, where, getDocs, addDoc, doc } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCSPyZQDi1VmkvDWOXZngeVcgfnghLGj9Y",
+            authDomain: "ielect-pcs.firebaseapp.com",
+            projectId: "ielect-pcs",
+            storageBucket: "ielect-pcs.firebasestorage.app",
+            messagingSenderId: "487209895894",
+            appId: "1:487209895894:web:6d0bcc2e5b50ae226bc677"
+        };
+        const db = getFirestore(initializeApp(firebaseConfig));
+        let currentRole = '';
+
+        // --- UI LOGIC ---
+
+        window.openAuth = (role) => {
+            currentRole = role;
+            document.getElementById('role-selection').classList.add('hidden');
+            document.getElementById('auth-card').classList.remove('hidden');
+
+            const title = role.charAt(0).toUpperCase() + role.slice(1);
+            document.getElementById('form-title').innerText = `${title} Login`;
+
+            // Show nomination link only if candidate
+            const regLink = document.getElementById('candidate-register-link');
+            if (role === 'candidate') {
+                regLink.classList.remove('hidden');
+                document.getElementById('login-btn').classList.remove('from-violet-600', 'to-fuchsia-600', 'shadow-purple-500/30');
+                document.getElementById('login-btn').classList.add('from-orange-600', 'to-amber-600', 'shadow-orange-500/30');
+            } else {
+                regLink.classList.add('hidden');
+                // Reset default colors
+                document.getElementById('login-btn').classList.add('from-violet-600', 'to-fuchsia-600', 'shadow-purple-500/30');
+                document.getElementById('login-btn').classList.remove('from-orange-600', 'to-amber-600', 'shadow-orange-500/30');
+            }
+        };
+
+        window.goBack = () => {
+            document.getElementById('auth-card').classList.add('hidden');
+            document.getElementById('role-selection').classList.remove('hidden');
+        };
+
+        window.goHome = () => { window.location.href = 'index.html'; };
+
+        // --- MODAL LOGIC ---
+
+        window.openNominationModal = () => {
+            const modal = document.getElementById('nomination-modal');
+            const content = document.getElementById('nomination-content');
+            modal.classList.remove('hidden');
+            // Small delay to allow display:block to apply before transition
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+
+            // Auto-fill Election Code if user already typed it in login
+            const loginEC = document.getElementById('login-ec').value;
+            if (loginEC) document.getElementById('reg-ec').value = loginEC;
+        };
+
+        window.closeNominationModal = () => {
+            const modal = document.getElementById('nomination-modal');
+            const content = document.getElementById('nomination-content');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        };
+
+        // --- UTILS ---
+
+        function showToast(msg, type = 'error') {
+            const t = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-msg');
+
+            text.innerText = msg;
+            t.classList.remove('hidden');
+            t.classList.remove('translate-y-4', 'opacity-0');
+
+            if (type === 'success') {
+                t.classList.replace('border-red-500', 'border-green-500');
+                icon.className = 'fa-solid fa-circle-check text-green-400';
+            } else {
+                t.classList.replace('border-green-500', 'border-red-500');
+                icon.className = 'fa-solid fa-circle-exclamation text-red-400';
+            }
+
+            setTimeout(() => {
+                t.classList.add('hidden');
+                // Reset classes for next time
+                setTimeout(() => {
+                    t.classList.add('border-red-500');
+                    icon.className = 'fa-solid fa-circle-exclamation text-red-400';
+                }, 500);
+            }, 3000);
+        }
+
+        function setLoading(btnId, isLoading, defaultText, isOrange = false) {
+            const btn = document.getElementById(btnId);
+            if (isLoading) {
+                btn.disabled = true;
+                const spinnerClass = isOrange ? 'spinner spinner-orange' : 'spinner';
+                btn.innerHTML = `<div class="${spinnerClass}"></div> Processing...`;
+                btn.classList.add('opacity-80', 'cursor-not-allowed');
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = `<span>${defaultText}</span>`;
+                btn.classList.remove('opacity-80', 'cursor-not-allowed');
+            }
+        }
+
+        function calculateAge(dobString) {
+            const dob = new Date(dobString);
+            const diff_ms = Date.now() - dob.getTime();
+            const age_dt = new Date(diff_ms);
+            return Math.abs(age_dt.getUTCFullYear() - 1970);
+        }
+
+        // --- LOGIN LOGIC ---
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const user = document.getElementById('login-user').value;
+            const pass = document.getElementById('login-pass').value;
+            const ec = document.getElementById('login-ec').value.trim().toUpperCase();
+
+            const isCandidate = currentRole === 'candidate';
+            setLoading('login-btn', true, 'Authenticate', isCandidate);
+
+            try {
+                // 1. VERIFY ELECTION EXISTS
+                const electionQuery = query(collection(db, "elections"), where("code", "==", ec));
+                const electionSnap = await getDocs(electionQuery);
+
+                if (electionSnap.empty) {
+                    showToast("Invalid Election Code");
+                    setLoading('login-btn', false, 'Authenticate', isCandidate);
+                    return;
+                }
+
+                const electionDocId = electionSnap.docs[0].id;
+                let snapshot;
+
+                // 2. QUERY ROLE
+                if (currentRole === 'admin') {
+                    const q = query(collection(db, "elections"), where("code", "==", ec), where("adminUser", "==", user), where("adminPass", "==", pass));
+                    snapshot = await getDocs(q);
+                }
+                else if (currentRole === 'officer') {
+                    const officerColRef = collection(db, "elections", electionDocId, "officers");
+                    const q = query(officerColRef, where("username", "==", user), where("password", "==", pass));
+                    snapshot = await getDocs(q);
+                }
+                else if (currentRole === 'voter') {
+                    const voterColRef = collection(db, "elections", electionDocId, "voters");
+                    const q = query(voterColRef, where("voterId", "==", user), where("password", "==", pass));
+                    snapshot = await getDocs(q);
+                }
+                else if (currentRole === 'candidate') {
+                    // NEW: CANDIDATE LOGIN
+                    const candidateColRef = collection(db, "elections", electionDocId, "candidates");
+                    const q = query(candidateColRef, where("username", "==", user), where("password", "==", pass));
+                    snapshot = await getDocs(q);
+                }
+
+                if (!snapshot.empty) {
+                    // SUCCESS
+                    const userData = snapshot.docs[0].data();
+
+                    sessionStorage.setItem('role', currentRole);
+                    sessionStorage.setItem('electionCode', ec);
+                    sessionStorage.setItem('electionDocId', electionDocId);
+                    sessionStorage.setItem('user', JSON.stringify(userData));
+
+                    // Local Storage persistence as requested
+                    localStorage.setItem('nova_role', currentRole);
+                    localStorage.setItem('nova_election', ec);
+
+                    showToast("Authentication Successful", "success");
+                    setTimeout(() => window.location.href = `${currentRole}-dashboard.html`, 1000);
+                } else {
+                    showToast("Invalid Credentials");
+                    setLoading('login-btn', false, 'Authenticate', isCandidate);
+                }
+            } catch (err) {
+                console.error(err);
+                showToast(err.message || "Connection Error");
+                setLoading('login-btn', false, 'Authenticate', isCandidate);
+            }
+        });
+
+        // --- NOMINATION REGISTRATION LOGIC ---
+
+        document.getElementById('nomination-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            // Gather Data
+            const ec = document.getElementById('reg-ec').value.trim().toUpperCase();
+            const name = document.getElementById('reg-name').value;
+            const dob = document.getElementById('reg-dob').value;
+            const phone = document.getElementById('reg-phone').value;
+            const email = document.getElementById('reg-email').value;
+            const party = document.getElementById('reg-party').value;
+            const symbol = document.getElementById('reg-symbol').value;
+            const user = document.getElementById('reg-user').value;
+            const pass = document.getElementById('reg-pass').value;
+
+            // 1. Validate Age (> 20)
+            const age = calculateAge(dob);
+            if (age <= 20) {
+                showToast(`Candidate must be above 20 years old. Current Age: ${age}`);
+                return;
+            }
+
+            setLoading('reg-btn', true, 'Submit Nomination', true);
+
+            try {
+                // 2. Verify Election
+                const electionQuery = query(collection(db, "elections"), where("code", "==", ec));
+                const electionSnap = await getDocs(electionQuery);
+
+                if (electionSnap.empty) {
+                    showToast("Invalid Election Code provided.");
+                    setLoading('reg-btn', false, 'Submit Nomination', true);
+                    return;
+                }
+
+                const electionDocId = electionSnap.docs[0].id;
+                const candidateColRef = collection(db, "elections", electionDocId, "candidates");
+
+                // 3. Check Duplicate Username (optional but recommended)
+                const checkUser = query(candidateColRef, where("username", "==", user));
+                const checkSnap = await getDocs(checkUser);
+                if (!checkSnap.empty) {
+                    showToast("Username already taken in this election.");
+                    setLoading('reg-btn', false, 'Submit Nomination', true);
+                    return;
+                }
+
+                // 4. Save to Firebase
+                const candidateData = {
+                    name, dob, phone, email, party, symbol, username: user, password: pass,
+                    createdAt: new Date(),
+                    status: 'pending' // Default status
+                };
+
+                await addDoc(candidateColRef, candidateData);
+
+                // 5. Session/Local Storage (Auto-login)
+                sessionStorage.setItem('role', 'candidate');
+                sessionStorage.setItem('electionCode', ec);
+                sessionStorage.setItem('electionDocId', electionDocId);
+                sessionStorage.setItem('user', JSON.stringify(candidateData));
+
+                localStorage.setItem('nova_role', 'candidate');
+                localStorage.setItem('nova_election', ec);
+
+                showToast("Nomination Submitted Successfully!", "success");
+
+                setTimeout(() => {
+                    window.location.href = 'candidate-dashboard.html';
+                }, 1500);
+
+            } catch (err) {
+                console.error(err);
+                showToast(err.message || "Registration Failed");
+                setLoading('reg-btn', false, 'Submit Nomination', true);
+            }
+        });
+
+    </script>
+</body>
+
+</html>

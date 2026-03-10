@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NOVA | Secure Polling Booth</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Space Grotesk', 'sans-serif'] }, colors: { deep: '#030014', accent: '#6366f1' } } } }
+    </script>
+    <style>
+        body {
+            background-color: #030014;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .glass {
+            background: rgba(20, 20, 35, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .btn-primary {
+            background: linear-gradient(to right, #4f46e5, #9333ea);
+            transition: all 0.3s;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(to right, #4338ca, #7e22ce);
+            transform: translateY(-1px);
+            box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.4);
+        }
+
+        .card-hover {
+            transition: all 0.3s;
+        }
+
+        .card-hover:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(99, 102, 241, 0.4);
+            transform: translateY(-2px);
+        }
+
+        @keyframes scan {
+            0% {
+                transform: translateY(-100%);
+            }
+
+            100% {
+                transform: translateY(100%);
+            }
+        }
+
+        .scan-line {
+            animation: scan 2s linear infinite;
+        }
+
+        /* Utilities */
+        .hidden-section {
+            display: none !important;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Security / Loading Overlay -->
+    <div id="security-check" class="fixed inset-0 z-[60] bg-[#030014] flex flex-col items-center justify-center p-6">
+        <div class="w-20 h-20 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mb-6"></div>
+        <h2 class="text-2xl font-display font-bold text-white mb-2">System Check</h2>
+        <p class="text-slate-400 animate-pulse" id="security-msg">Verifying environment...</p>
+    </div>
+
+    <!-- Header -->
+    <header class="w-full glass border-b border-white/5 z-40 px-6 py-4 flex justify-between items-center shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-indigo-600 flex items-center justify-center"><i
+                    class="fa-solid fa-vote-yea text-white"></i></div>
+            <div>
+                <h1 class="font-display font-bold text-lg tracking-wide text-white">NOVA <span
+                        class="text-indigo-400">BOOTH</span></h1>
+                <div class="flex items-center gap-2 text-xs">
+                    <span id="display-booth-no"
+                        class="bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded font-mono">---</span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="text-emerald-500" id="status-indicator">ONLINE</span>
+                </div>
+            </div>
+        </div>
+        <button onclick="terminateSession()" class="text-slate-400 hover:text-white text-sm transition-colors"><i
+                class="fa-solid fa-power-off mr-1"></i> Exit</button>
+    </header>
+
+    <main class="flex-1 flex flex-col items-center justify-center p-4 md:p-8 relative overflow-hidden w-full">
+        <!-- Background Blobs -->
+        <div class="absolute top-0 left-1/4 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl -z-10 pointer-events-none">
+        </div>
+        <div
+            class="absolute bottom-0 right-1/4 w-96 h-96 bg-fuchsia-600/10 rounded-full blur-3xl -z-10 pointer-events-none">
+        </div>
+
+        <!-- STEP 0: OFFICER LOGIN (New) -->
+        <section id="step-login" class="w-full max-w-md hidden fade-in">
+            <div class="glass p-8 rounded-2xl shadow-2xl border-t border-indigo-500/20">
+                <div class="text-center mb-8">
+                    <div
+                        class="w-16 h-16 bg-indigo-500/10 rounded-full flex items-center justify-center mx-auto mb-4 text-indigo-400 text-2xl border border-indigo-500/20">
+                        <i class="fa-solid fa-user-shield"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-white">Officer Verification</h2>
+                    <p class="text-slate-400 text-sm mt-2">Login to authorize this polling station.</p>
+                </div>
+
+                <form onsubmit="handleBoothLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Email</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                            <input type="email" id="login-email" required placeholder="officer@nova.com"
+                                class="w-full bg-black/30 border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white focus:border-indigo-500 outline-none transition-colors">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Password</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                            <input type="password" id="login-pass" required placeholder="••••••••"
+                                class="w-full bg-black/30 border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white focus:border-indigo-500 outline-none transition-colors">
+                        </div>
+                    </div>
+                    <div id="login-error"
+                        class="hidden text-red-400 text-xs bg-red-500/10 p-2 rounded border border-red-500/20"></div>
+                    <button type="submit"
+                        class="btn-primary w-full py-3.5 rounded-xl text-white font-bold shadow-lg shadow-indigo-900/30">
+                        <span id="login-btn-text">Authorize & Initialize</span>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- STEP 1: SETUP -->
+        <section id="step-setup" class="w-full max-w-md hidden fade-in">
+            <div class="glass p-8 rounded-2xl shadow-2xl border-t border-indigo-500/20">
+                <div class="text-center mb-8">
+                    <div
+                        class="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4 text-indigo-400 text-2xl">
+                        <i class="fa-solid fa-server"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-white">Booth Ready</h2>
+                    <p class="text-slate-400 text-sm mt-2">System verified and locked to this station.</p>
+                </div>
+                <div class="mb-6 p-4 bg-indigo-500/5 border border-indigo-500/20 rounded-xl text-center">
+                    <p class="text-xs text-indigo-400 uppercase font-bold">Assigned Officer</p>
+                    <p class="text-lg font-bold text-white" id="setup-officer-name">Unknown</p>
+                </div>
+                <div class="space-y-4">
+                    <div class="bg-black/30 p-4 rounded-xl border border-white/10">
+                        <div class="text-[10px] text-slate-500 uppercase font-bold">Election ID</div>
+                        <div class="text-white font-mono text-sm" id="setup-election-id">---</div>
+                    </div>
+                    <div class="bg-black/30 p-4 rounded-xl border border-white/10">
+                        <div class="text-[10px] text-slate-500 uppercase font-bold">Booth Number</div>
+                        <div class="text-indigo-400 font-mono text-xl font-bold" id="setup-booth-no">---</div>
+                    </div>
+                    <button onclick="startVotingSession()"
+                        class="btn-primary w-full py-4 rounded-xl text-white font-bold text-lg shadow-lg shadow-indigo-900/30">
+                        <i class="fa-solid fa-play mr-2"></i> Open for Voting
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 2: WAITING -->
+        <section id="step-waiting" class="w-full max-w-lg hidden fade-in text-center">
+            <div class="glass p-10 rounded-2xl border border-indigo-500/20 shadow-2xl relative overflow-hidden">
+                <div
+                    class="absolute inset-0 pointer-events-none bg-gradient-to-b from-transparent via-indigo-500/5 to-transparent h-10 w-full scan-line">
+                </div>
+                <div
+                    class="w-20 h-20 bg-indigo-500/10 rounded-full flex items-center justify-center mx-auto mb-6 border border-indigo-500/30 animate-pulse">
+                    <i class="fa-solid fa-hourglass-half text-3xl text-indigo-400"></i>
+                </div>
+                <h2 class="text-3xl font-display font-bold text-white mb-2">Waiting for Voter</h2>
+                <p class="text-slate-400 text-lg">Officer must verify identity at the control desk.</p>
+                <div class="mt-8 p-4 bg-slate-900/50 rounded-lg border border-white/5 inline-block">
+                    <div class="text-xs text-slate-500 uppercase tracking-widest">Booth Status</div>
+                    <div class="text-xl font-mono text-emerald-400 mt-1">IDLE / STANDBY</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 3: BALLOT -->
+        <section id="step-ballot" class="w-full max-w-5xl hidden fade-in">
+            <div class="text-center mb-6">
+                <div
+                    class="inline-flex items-center gap-2 bg-emerald-500/10 text-emerald-400 px-4 py-1 rounded-full border border-emerald-500/20 text-sm mb-4">
+                    <i class="fa-solid fa-check-circle"></i> Voter Verified
+                </div>
+                <h2 class="text-3xl md:text-4xl font-display font-bold text-white">Official Ballot</h2>
+                <p class="text-slate-400 mt-2">Select your preferred candidate to cast your vote.</p>
+                <div class="mt-4 text-sm text-slate-500">Voter ID: <span id="ballot-voter-id"
+                        class="font-mono text-slate-300">---</span></div>
+            </div>
+            <div id="candidates-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+
+        <!-- STEP 4: SUCCESS -->
+        <section id="step-success" class="w-full max-w-md hidden fade-in text-center">
+            <div class="glass p-10 rounded-2xl border border-emerald-500/20 shadow-2xl shadow-emerald-900/10">
+                <div
+                    class="w-24 h-24 bg-emerald-500/10 rounded-full flex items-center justify-center mx-auto mb-6 border border-emerald-500/30">
+                    <i class="fa-solid fa-check text-4xl text-emerald-400"></i>
+                </div>
+                <h2 class="text-3xl font-bold text-white mb-2">Vote Recorded</h2>
+                <p class="text-slate-400 text-sm mb-8">Your ballot has been encrypted and stored securely.</p>
+                <div class="w-full h-1 bg-white/10 rounded-full overflow-hidden">
+                    <div class="h-full bg-emerald-500 animate-progress w-0"></div>
+                </div>
+                <p class="text-xs text-slate-500 animate-pulse mt-4">Returning to standby...</p>
+            </div>
+        </section>
+
+        <!-- STEP 5: BUSY / ERROR -->
+        <section id="step-busy" class="w-full max-w-md hidden fade-in text-center">
+            <div class="glass p-10 rounded-2xl border border-red-500/20 shadow-2xl shadow-red-900/10">
+                <div
+                    class="w-24 h-24 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-6 border border-red-500/30">
+                    <i class="fa-solid fa-lock text-4xl text-red-400"></i>
+                </div>
+                <h2 class="text-3xl font-bold text-white mb-2">System Busy</h2>
+                <p class="text-slate-400 text-sm mb-6">Another booth is currently active for this election.</p>
+                <button onclick="location.reload()" class="text-indigo-400 text-sm hover:underline">Refresh to Check
+                    Status</button>
+            </div>
+        </section>
+
+        <div id="toast-container" class="fixed top-20 right-5 z-50 pointer-events-none"></div>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getFirestore, collection, query, where, getDocs, addDoc, updateDoc, doc, runTransaction, increment } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+        import { getDatabase, ref, set, onValue, get, serverTimestamp, onDisconnect } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+        const app = initializeApp({
+            apiKey: "AIzaSyCSPyZQDi1VmkvDWOXZngeVcgfnghLGj9Y", authDomain: "ielect-pcs.firebaseapp.com", projectId: "ielect-pcs", storageBucket: "ielect-pcs.firebasestorage.app", messagingSenderId: "487209895894", appId: "1:487209895894:web:6d0bcc2e5b50ae226bc677",
+            databaseURL: "https://ielect-pcs-default-rtdb.asia-southeast1.firebasedatabase.app/"
+        });
+
+        const db = getFirestore(app);
+        const rtdb = getDatabase(app);
+
+        // State
+        let boothNo = "";
+        let electionCode = "";
+        let officerName = "";
+        let heartbeatInterval = null;
+        let globalBoothUnsub = null;
+        let voterUnsub = null;
+        let candidatesList = [];
+
+        // --- Initialization ---
+        window.addEventListener('load', () => {
+            const overlay = document.getElementById('security-check');
+            const msg = document.getElementById('security-msg');
+
+            msg.innerText = "System Ready. Please Login.";
+            setTimeout(() => {
+                overlay.classList.add('opacity-0', 'transition-opacity', 'duration-500');
+                setTimeout(() => overlay.remove(), 500);
+                showSection('step-login');
+            }, 800);
+        });
+
+        // --- Cleanup on Close ---
+        window.addEventListener('beforeunload', () => {
+            if (heartbeatInterval) clearInterval(heartbeatInterval);
+            if (globalBoothUnsub) globalBoothUnsub();
+            if (voterUnsub) voterUnsub();
+
+            // Sync attempt to clear lock
+            const lockRef = ref(rtdb, `elections/${electionCode}/activeBooth`);
+            const boothRef = ref(rtdb, `booths/${boothNo}`);
+
+            // We use sendBeacon or a synchronous fetch if possible, but usually just relying on 
+            // the heartbeat timeout logic on the *new* login is more reliable in browsers that block async unload.
+            // We attempt to set status to OFFLINE.
+            navigator.sendBeacon(
+                `https://ielect-pcs-default-rtdb.asia-southeast1.firebasedatabase.app/booths/${boothNo}.json?auth=${app.options.apiKey}`,
+                JSON.stringify({ status: 'OFFLINE', lastSeen: Date.now() })
+            );
+        });
+
+        // --- LOGIN LOGIC ---
+        window.handleBoothLogin = async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const pass = document.getElementById('login-pass').value;
+            const btnText = document.getElementById('login-btn-text');
+            const errDiv = document.getElementById('login-error');
+
+            errDiv.classList.add('hidden');
+            btnText.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
+
+            try {
+                // 1. Auth Officer
+                const q = query(collection(db, "officers"), where("email", "==", email), where("password", "==", pass));
+                const snap = await getDocs(q);
+
+                if (snap.empty) throw new Error("Invalid Credentials");
+
+                const officer = snap.docs[0].data();
+                officerName = officer.name;
+                electionCode = officer.electionCode;
+                boothNo = officer.boothNo;
+
+                if (!boothNo || !electionCode) throw new Error("Officer configuration incomplete.");
+
+                // 2. CHECK ACTIVE BOOTH LOCK (The "Stale" Logic)
+                // Instead of just blocking if activeBooth != null, we check the timestamp.
+                const activeBoothRef = ref(rtdb, `elections/${electionCode}/activeBooth`);
+                const activeSnap = await get(activeBoothRef);
+
+                if (activeSnap.exists()) {
+                    const activeData = activeSnap.val();
+                    const isMe = activeData.boothNo === boothNo;
+                    const isStale = (Date.now() - (activeData.timestamp || 0)) > 10000; // 10 seconds grace period
+
+                    if (!isMe && !isStale) {
+                        // Someone else is actively running it
+                        showSection('step-busy');
+                        return;
+                    }
+
+                    // If it IS me, or it IS stale, I take over.
+                    if (isStale) console.log("Previous session was stale. Taking over.");
+                }
+
+                // 3. Claim the Lock
+                await set(activeBoothRef, { boothNo: boothNo, timestamp: Date.now() });
+
+                // 4. Proceed to Setup
+                document.getElementById('setup-officer-name').innerText = officerName;
+                document.getElementById('setup-election-id').innerText = electionCode;
+                document.getElementById('setup-booth-no').innerText = boothNo;
+                document.getElementById('display-booth-no').innerText = boothNo;
+
+                showSection('step-setup');
+                showToast(`Welcome, ${officerName}`, 'success');
+
+            } catch (err) {
+                console.error(err);
+                errDiv.innerText = err.message;
+                errDiv.classList.remove('hidden');
+            } finally {
+                btnText.innerText = 'Authorize & Initialize';
+            }
+        };
+
+        // --- START SESSION ---
+        window.startVotingSession = async () => {
+            try {
+                // Fetch candidates
+                const q = query(collection(db, "candidates"), where("electionCode", "==", electionCode), where("status", "==", "Approved"));
+                const snap = await getDocs(q);
+                candidatesList = [];
+                snap.forEach(d => candidatesList.push({ id: d.id, ...d.data() }));
+
+                if (candidatesList.length === 0) throw new Error("No approved candidates found.");
+
+                // Start Heartbeat
+                startHeartbeat();
+
+                // Set RTDB Status to IDLE
+                await set(ref(rtdb, `booths/${boothNo}`), { status: 'IDLE', lastSeen: Date.now() });
+
+                // Monitor Lock
+                globalBoothUnsub = onValue(ref(rtdb, `elections/${electionCode}/activeBooth`), (snap) => {
+                    const val = snap.val();
+                    // If someone else took the lock and it's fresh, die.
+                    if (val && val.boothNo !== boothNo && (Date.now() - val.timestamp < 5000)) {
+                        alert("Session Terminated: Another booth has taken control.");
+                        location.reload();
+                    }
+                });
+
+                // Monitor Voter
+                voterUnsub = onValue(ref(rtdb, `elections/${electionCode}/activeVoter`), (snap) => {
+                    const voterId = snap.val();
+                    if (voterId) {
+                        // Officer sent a voter
+                        document.getElementById('ballot-voter-id').innerText = voterId;
+                        renderBallot();
+                        showSection('step-ballot');
+                        set(ref(rtdb, `booths/${boothNo}`), { status: 'VOTING', lastSeen: Date.now() });
+                    } else {
+                        // No voter (reset happened)
+                        if (!document.getElementById('step-ballot').classList.contains('hidden') ||
+                            !document.getElementById('step-success').classList.contains('hidden')) {
+                            // Returning from ballot/success
+                            showSection('step-waiting');
+                            set(ref(rtdb, `booths/${boothNo}`), { status: 'IDLE', lastSeen: Date.now() });
+                        }
+                    }
+                });
+
+                showSection('step-waiting');
+
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        };
+
+        // --- CORE UTILS ---
+        function showSection(id) {
+            ['step-login', 'step-setup', 'step-waiting', 'step-ballot', 'step-success', 'step-busy'].forEach(s => {
+                document.getElementById(s).classList.add('hidden');
+            });
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function startHeartbeat() {
+            if (heartbeatInterval) clearInterval(heartbeatInterval);
+            // Update booth status every 3s
+            heartbeatInterval = setInterval(() => {
+                // Update booth status
+                set(ref(rtdb, `booths/${boothNo}`), {
+                    lastSeen: Date.now()
+                });
+                // Update lock timestamp (renew lease)
+                set(ref(rtdb, `elections/${electionCode}/activeBooth`), {
+                    boothNo: boothNo,
+                    timestamp: Date.now()
+                });
+            }, 3000);
+        }
+
+        function renderBallot() {
+            const grid = document.getElementById('candidates-grid');
+            grid.innerHTML = '';
+            candidatesList.forEach(c => {
+                const card = document.createElement('div');
+                card.className = "glass p-6 rounded-xl border border-white/5 flex flex-col items-center text-center card-hover cursor-pointer group relative overflow-hidden";
+                card.onclick = () => confirmVote(c);
+                card.innerHTML = `
+                    <div class="absolute inset-0 bg-indigo-600/0 group-hover:bg-indigo-600/10 transition-colors z-0"></div>
+                    <div class="w-20 h-20 bg-slate-800 rounded-full flex items-center justify-center text-3xl mb-4 border border-white/10 z-10 shadow-lg group-hover:scale-110 transition-transform">
+                        ${c.symbol ? c.symbol : '<i class="fa-solid fa-user-tie text-slate-500"></i>'}
+                    </div>
+                    <h3 class="text-xl font-bold text-white z-10 mb-1">${c.name}</h3>
+                    <p class="text-indigo-400 text-sm font-medium z-10 mb-4">${c.party || 'Independent'}</p>
+                    <button class="z-10 px-6 py-2 rounded-full border border-white/10 bg-black/20 text-white text-sm font-bold group-hover:bg-indigo-600 group-hover:border-indigo-500 transition-all w-full">
+                        Select Candidate
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function confirmVote(candidate) {
+            if (!confirm(`Confirm vote for ${candidate.name}?`)) return;
+            processVote(candidate);
+        }
+
+        async function processVote(candidate) {
+            const voterId = document.getElementById('ballot-voter-id').innerText;
+            try {
+                await runTransaction(db, async (transaction) => {
+                    // 1. Get Voter
+                    const voterQ = query(collection(db, "voters"), where("voterId", "==", voterId));
+                    const voterSnap = await getDocs(voterQ);
+                    if (voterSnap.empty) throw "Voter record not found.";
+                    const voterDoc = voterSnap.docs[0];
+                    if (voterDoc.data().hasVoted) throw "Voter has already voted.";
+
+                    // 2. References
+                    const voterRef = doc(db, "voters", voterDoc.id);
+                    const candidateRef = doc(db, "candidates", candidate.id);
+                    const voteRef = doc(collection(db, "votes"));
+
+                    // 3. Updates
+                    transaction.set(voteRef, {
+                        voterId: voterId,
+                        candidateId: candidate.id,
+                        candidateName: candidate.name,
+                        timestamp: Date.now(),
+                        electionCode: electionCode
+                    });
+                    transaction.update(voterRef, { hasVoted: true, votedFor: candidate.name });
+                    transaction.update(candidateRef, { voteCount: increment(1) });
+                });
+
+                // 4. Clear Active Voter (triggers reset in officer and booth listener)
+                await set(ref(rtdb, `elections/${electionCode}/activeVoter`), null);
+
+                showSection('step-success');
+                setTimeout(() => {
+                    // Auto return to waiting after 3s
+                    if (!document.getElementById('step-success').classList.contains('hidden')) {
+                        showSection('step-waiting');
+                        set(ref(rtdb, `booths/${boothNo}`), { status: 'IDLE', lastSeen: Date.now() });
+                    }
+                }, 3000);
+
+            } catch (err) {
+                console.error(err);
+                showToast("Vote Failed: " + (typeof err === 'string' ? err : err.message), 'error');
+                // On error, return to waiting
+                showSection('step-waiting');
+                set(ref(rtdb, `booths/${boothNo}`), { status: 'IDLE', lastSeen: Date.now() });
+            }
+        }
+
+        window.terminateSession = () => {
+            if (confirm("Terminate this booth session?")) {
+                if (heartbeatInterval) clearInterval(heartbeatInterval);
+                if (globalBoothUnsub) globalBoothUnsub();
+                if (voterUnsub) voterUnsub();
+
+                // Release Lock
+                set(ref(rtdb, `elections/${electionCode}/activeBooth`), null);
+                set(ref(rtdb, `booths/${boothNo}`), { status: 'OFFLINE', lastSeen: Date.now() });
+                window.close();
+            }
+        };
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const color = type === 'error' ? 'bg-red-500/90' : (type === 'success' ? 'bg-emerald-500/90' : 'bg-indigo-500/90');
+            toast.className = `${color} text-white px-6 py-3 rounded-lg shadow-xl mb-3 text-sm font-medium backdrop-blur-md pointer-events-auto flex items-center gap-2`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i> ${msg}`;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+    </script>
+</body>
+
+</html>

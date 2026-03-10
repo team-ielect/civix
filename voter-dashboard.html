@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Voter Portal | NOVA CIVIX</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif']
+                    },
+                    colors: {
+                        nova: {
+                            dark: '#030014',
+                            card: '#0f1218',
+                            accent: '#34d399',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #030014;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-panel {
+            background: rgba(20, 20, 35, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .nav-item {
+            position: relative;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .nav-item.active {
+            background: rgba(52, 211, 153, 0.1);
+            color: #34d399;
+        }
+
+        .nav-item.active::before {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            height: 60%;
+            width: 3px;
+            background: #34d399;
+            border-top-left-radius: 4px;
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 0 10px rgba(52, 211, 153, 0.5);
+        }
+
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .ticket-cut {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background-color: #030014;
+            border-radius: 50%;
+            z-index: 10;
+        }
+
+        .loader-overlay {
+            position: fixed;
+            inset: 0;
+            background: #030014;
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s ease;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            border-top-color: #34d399;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body class="h-screen w-screen flex flex-col md:flex-row antialiased selection:bg-emerald-500/30">
+
+    <!-- Loader -->
+    <div id="loader" class="loader-overlay">
+        <div class="flex flex-col items-center gap-4">
+            <div class="spinner"></div>
+            <div class="text-emerald-400 font-display tracking-widest text-xs animate-pulse">LOADING NOVA SYSTEM...
+            </div>
+        </div>
+    </div>
+
+    <!-- 1. Left Sidebar -->
+    <nav
+        class="md:w-20 w-full bg-nova-dark/80 backdrop-blur-md border-r border-white/5 flex md:flex-col justify-between md:justify-start items-center py-3 md:py-8 gap-6 z-50 shrink-0 order-2 md:order-1 fixed bottom-0 md:static border-t md:border-t-0 border-white/10">
+        <div class="hidden md:flex flex-col items-center gap-2 mb-6">
+            <div
+                class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                <span class="font-bold text-white text-lg">N</span>
+            </div>
+        </div>
+        <div class="flex md:flex-col w-full md:w-auto justify-around md:justify-start gap-1 md:gap-8">
+            <button onclick="switchTab('overview')" id="nav-overview"
+                class="nav-item active group flex flex-col md:flex-row items-center gap-1 md:gap-4 p-2 md:p-3 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-all w-16 md:w-12"><i
+                    class="fa-solid fa-id-card text-lg md:text-xl"></i><span class="text-[9px] md:hidden">Profile</span>
+            </button>
+            <button onclick="switchTab('candidates')" id="nav-candidates"
+                class="nav-item group flex flex-col md:flex-row items-center gap-1 md:gap-4 p-2 md:p-3 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-all w-16 md:w-12"><i
+                    class="fa-solid fa-users text-lg md:text-xl"></i><span class="text-[9px] md:hidden">Vote</span>
+            </button>
+            <button onclick="switchTab('qrcode')" id="nav-qrcode"
+                class="nav-item group flex flex-col md:flex-row items-center gap-1 md:gap-4 p-2 md:p-3 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-all w-16 md:w-12"><i
+                    class="fa-solid fa-ticket text-lg md:text-xl"></i><span class="text-[9px] md:hidden">Ticket</span>
+            </button>
+            <button onclick="switchTab('slot')" id="nav-slot"
+                class="nav-item group flex flex-col md:flex-row items-center gap-1 md:gap-4 p-2 md:p-3 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-all w-16 md:w-12"><i
+                    class="fa-regular fa-clock text-lg md:text-xl"></i><span class="text-[9px] md:hidden">Time</span>
+            </button>
+            <button onclick="switchTab('live')" id="nav-live"
+                class="nav-item group flex flex-col md:flex-row items-center gap-1 md:gap-4 p-2 md:p-3 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-all w-16 md:w-12"><i
+                    class="fa-solid fa-chart-line text-lg md:text-xl"></i><span class="text-[9px] md:hidden">Live</span>
+            </button>
+            <button onclick="switchTab('results')" id="nav-results"
+                class="nav-item group flex flex-col md:flex-row items-center gap-1 md:gap-4 p-2 md:p-3 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-all w-16 md:w-12"><i
+                    class="fa-solid fa-chart-pie text-lg md:text-xl"></i><span
+                    class="text-[9px] md:hidden">Result</span>
+            </button>
+        </div>
+        <button onclick="sessionStorage.clear(); window.location.href='index.html';"
+            class="hidden md:flex p-3 rounded-xl text-slate-500 hover:text-red-400 hover:bg-white/5 transition-colors mt-auto"><i
+                class="fa-solid fa-power-off"></i>
+        </button>
+    </nav>
+
+    <!-- 2. Main Content Area -->
+    <main class="flex-1 h-full overflow-hidden relative flex flex-col order-1 md:order-2 pb-16 md:pb-0">
+        <header class="h-16 border-b border-white/5 flex justify-between items-center px-6 md:px-10 shrink-0">
+            <h2 id="page-title" class="text-lg md:text-xl font-display font-bold text-white tracking-wide">Dashboard
+            </h2>
+            <button onclick="sessionStorage.clear(); window.location.href='index.html';"
+                class="md:hidden text-slate-400 hover:text-white"><i class="fa-solid fa-arrow-right-from-bracket"></i>
+            </button>
+            <div class="hidden md:flex items-center gap-3">
+                <div class="text-right">
+                    <div class="text-xs text-slate-500 uppercase tracking-wider">System Status</div>
+                    <div class="text-xs text-emerald-400 font-bold flex items-center justify-end gap-1"><span
+                            class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Online</div>
+                </div>
+                <div
+                    class="w-8 h-8 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center text-slate-400 text-xs">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+            </div>
+        </header>
+
+        <!-- Scrollable Content Container -->
+        <div class="flex-1 overflow-y-auto custom-scroll p-4 md:p-8 lg:p-12 relative">
+
+            <!-- SECTION: OVERVIEW -->
+            <section id="section-overview" class="content-section max-w-6xl mx-auto w-full">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full">
+                    <div class="glass-panel p-6 rounded-2xl flex flex-col relative overflow-hidden group">
+                        <div
+                            class="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none">
+                        </div>
+                        <div class="flex items-center gap-4 mb-8">
+                            <div
+                                class="w-14 h-14 rounded-full bg-slate-800 border border-emerald-500/30 flex items-center justify-center text-2xl text-emerald-400 shadow-inner">
+                                <i class="fa-solid fa-user-astronaut"></i>
+                            </div>
+                            <div>
+                                <h3 id="ov-name" class="text-xl font-bold text-white leading-tight">Loading...</h3>
+                                <div class="text-xs text-slate-500 uppercase tracking-widest mt-1">Voter Profile</div>
+                            </div>
+                        </div>
+                        <div class="space-y-4 mt-2">
+                            <div class="flex justify-between items-center border-b border-white/5 pb-2"><span
+                                    class="text-slate-500 text-xs">Voter ID</span><span id="ov-id"
+                                    class="font-mono text-emerald-400 text-sm">---</span></div>
+                            <div class="flex justify-between items-center border-b border-white/5 pb-2"><span
+                                    class="text-slate-500 text-xs">Token No</span><span id="ov-token"
+                                    class="font-mono text-blue-400 font-bold text-sm">---</span></div>
+                            <div class="flex justify-between items-center border-b border-white/5 pb-2"><span
+                                    class="text-slate-500 text-xs">Constituency</span><span id="ov-constituency"
+                                    class="text-white text-sm text-right">---</span></div>
+                            <div class="flex justify-between items-center pb-2"><span
+                                    class="text-slate-500 text-xs">Date of Birth</span><span id="ov-dob"
+                                    class="text-white text-sm">---</span></div>
+                        </div>
+                        <div class="mt-auto pt-6">
+                            <div class="p-3 bg-emerald-500/10 rounded-lg border border-emerald-500/20 text-center">
+                                <div class="text-[10px] uppercase text-emerald-400 font-bold tracking-wider mb-1">
+                                    Registration Status</div>
+                                <div class="text-sm font-bold text-white">VERIFIED & ACTIVE</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-2 flex flex-col gap-6">
+                        <div class="glass-panel p-6 rounded-2xl">
+                            <h4 class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">Contact
+                                Information</h4>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="bg-white/[0.02] rounded-lg p-4 border border-white/5">
+                                    <div class="text-xs text-slate-500 mb-1"><i
+                                            class="fa-solid fa-envelope mr-2"></i>Email</div>
+                                    <div id="ov-email" class="text-sm font-medium text-white break-all">---</div>
+                                </div>
+                                <div class="bg-white/[0.02] rounded-lg p-4 border border-white/5">
+                                    <div class="text-xs text-slate-500 mb-1"><i class="fa-solid fa-phone mr-2"></i>Phone
+                                    </div>
+                                    <div class="text-sm font-medium text-white">+91 XXXXX XXXXX</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 flex-grow">
+                            <div
+                                class="glass-panel p-6 rounded-2xl flex flex-col justify-center items-center text-center">
+                                <div
+                                    class="w-12 h-12 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center text-xl mb-3">
+                                    <i class="fa-solid fa-fingerprint"></i>
+                                </div>
+                                <div class="text-sm font-bold text-white">Biometrics Linked</div>
+                                <div class="text-xs text-slate-500 mt-1">Verified via NOVA DB</div>
+                            </div>
+                            <div
+                                class="glass-panel p-6 rounded-2xl flex flex-col justify-center items-center text-center">
+                                <div
+                                    class="w-12 h-12 rounded-full bg-purple-500/10 text-purple-400 flex items-center justify-center text-xl mb-3">
+                                    <i class="fa-solid fa-shield-halved"></i>
+                                </div>
+                                <div class="text-sm font-bold text-white">2FA Enabled</div>
+                                <div class="text-xs text-slate-500 mt-1">Account Secured</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION: CANDIDATES -->
+            <section id="section-candidates" class="content-section hidden max-w-6xl mx-auto w-full">
+                <div class="mb-6 flex justify-between items-end">
+                    <div>
+                        <h3 class="text-2xl font-display font-bold text-white">Approved Candidates</h3>
+                        <p class="text-slate-400 text-sm">Review nominees for your constituency.</p>
+                    </div><span id="cand-count"
+                        class="text-xs bg-white/5 px-3 py-1 rounded-full text-slate-400">Loading...</span>
+                </div>
+                <div id="candidates-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                </div>
+            </section>
+
+            <!-- SECTION: QR TICKET -->
+            <section id="section-qrcode"
+                class="content-section hidden h-full flex flex-col justify-center items-center max-w-4xl mx-auto w-full">
+                <br><br><br>
+                <div class="flex flex-col items-center text-center mb-8">
+                    <h3 class="text-2xl font-display font-bold text-white">Your Voting Slip</h3>
+                    <p class="text-slate-400 text-sm mt-2 max-w-md">Use this pass at the polling station. Includes
+                        official NOVA-CIVIX badge.</p>
+                </div>
+                <div class="flex flex-col md:flex-row gap-8 items-center md:items-start w-full justify-center">
+                    <div class="relative group perspective">
+                        <div
+                            class="ticket-preview bg-white text-black rounded-xl overflow-hidden shadow-2xl w-[300px] transition-transform duration-300 group-hover:-translate-y-2">
+                            <div
+                                class="bg-black text-white p-5 text-center border-b-2 border-dashed border-gray-300 relative">
+                                <div class="ticket-cut cut-left -top-3 -left-3"></div>
+                                <div class="ticket-cut cut-right -top-3 -right-3"></div>
+                                <div class="text-[9px] tracking-[0.2em] text-gray-400 mb-1 uppercase">Official Election
+                                </div>
+                                <div class="text-2xl font-display font-bold tracking-tight">NOVA CIVIX</div>
+                            </div>
+                            <div class="p-6 flex flex-col items-center bg-white relative">
+                                <div class="p-3 border-2 border-black rounded-lg mb-4">
+                                    <div id="qrcode-container" class="w-40 h-40"></div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-[10px] text-gray-400 uppercase tracking-wider mb-1">Voter ID</div>
+                                    <div id="qr-voter-id-display" class="font-mono font-bold text-lg tracking-widest">
+                                        ---</div>
+                                </div>
+                            </div>
+                            <div
+                                class="bg-gray-100 p-3 flex justify-between items-center text-[10px] font-mono text-gray-500 border-t border-gray-200">
+                                <span id="print-date">---</span><span class="text-emerald-600 font-bold">VALID</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-4"><button onclick="downloadTicket()"
+                            class="px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-nova-dark font-bold rounded-lg shadow-lg shadow-emerald-500/20 flex items-center gap-3 transition-all active:scale-95"><i
+                                class="fa-solid fa-download"></i><span>Download Image</span></button>
+                        <div class="glass-panel p-4 rounded-xl text-left max-w-xs border border-white/5">
+                            <h5 class="text-white text-xs font-bold uppercase mb-2">Note</h5>
+                            <p class="text-slate-400 text-xs leading-relaxed">The downloaded image is digitally signed
+                                with today's date. Ensure the QR code is clearly visible to the scanner.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION: TIME SLOT -->
+            <section id="section-slot"
+                class="content-section hidden h-full flex flex-col justify-center items-center max-w-3xl mx-auto w-full">
+                <div
+                    class="glass-panel p-8 md:p-12 rounded-2xl w-full text-center border border-white/10 relative overflow-hidden">
+                    <div
+                        class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 via-purple-500 to-blue-500">
+                    </div>
+                    <div
+                        class="inline-block p-4 rounded-full bg-blue-500/10 text-blue-400 text-2xl mb-6 border border-blue-500/20">
+                        <i class="fa-regular fa-clock"></i>
+                    </div>
+                    <h3 class="text-2xl font-display font-bold text-white mb-2">Voting Schedule</h3>
+                    <p class="text-slate-400 mb-8">Your allocated time window for polling.</p>
+                    <div class="bg-black/30 rounded-xl p-6 border border-white/5 mb-6">
+                        <div id="slot-time" class="text-4xl md:text-5xl font-bold text-white tracking-tight mb-2">---
+                        </div>
+                        <div id="slot-date" class="text-blue-400 text-sm uppercase tracking-widest font-bold">PENDING
+                            ASSIGNMENT</div>
+                    </div>
+                    <div class="text-xs text-slate-500"><i class="fa-solid fa-circle-info mr-1"></i> Please arrive 15
+                        minutes prior to your slot.</div>
+                </div>
+            </section>
+
+            <!-- SECTION: LIVE STATUS -->
+            <section id="section-live"
+                class="content-section hidden h-full flex flex-col justify-center items-center max-w-3xl mx-auto w-full">
+                <div
+                    class="glass-panel p-8 md:p-12 rounded-2xl w-full text-center border border-white/10 relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 to-orange-500"></div>
+                    <div
+                        class="inline-block p-4 rounded-full bg-red-500/10 text-red-400 text-2xl mb-6 border border-red-500/20">
+                        <i class="fa-solid fa-tower-broadcast"></i>
+                    </div>
+                    <h3 class="text-2xl font-display font-bold text-white mb-2">Live Polling Status</h3>
+                    <p class="text-slate-400 mb-8">Real-time updates from the election center.</p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <div class="bg-black/30 rounded-xl p-6 border border-white/5">
+                            <div class="text-slate-500 text-xs uppercase mb-2">Active Booth</div>
+                            <div id="live-booth" class="text-xl font-bold text-blue-400">Checking...</div>
+                        </div>
+                        <div class="bg-black/30 rounded-xl p-6 border border-white/5">
+                            <div class="text-slate-500 text-xs uppercase mb-2">Total Votes Cast</div>
+                            <div id="live-votes" class="text-xl font-bold text-emerald-400">0</div>
+                        </div>
+                    </div>
+
+                    <div id="live-pending-msg"
+                        class="text-yellow-400 text-sm font-bold bg-yellow-500/10 p-4 rounded-lg border border-yellow-500/20">
+                        <i class="fa-solid fa-circle-notch mr-2"></i> Polling has not started yet.
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION: RESULTS -->
+            <section id="section-results"
+                class="content-section hidden h-full flex flex-col justify-center items-center max-w-4xl mx-auto w-full">
+                <div class="glass-panel p-8 rounded-2xl w-full border border-white/10">
+                    <h3 class="text-2xl font-display font-bold text-white mb-6 text-center">Official Election Results
+                    </h3>
+
+                    <div id="results-chart-container" class="hidden w-full max-w-lg mx-auto mb-8 h-[300px]">
+                        <canvas id="resultsChart"></canvas>
+                    </div>
+
+                    <div id="no-results-msg" class="text-center py-10">
+                        <i class="fa-solid fa-lock text-4xl text-slate-600 mb-4"></i>
+                        <p class="text-slate-400">Results have not been published by the Administrator yet.</p>
+                        <p class="text-slate-500 text-sm mt-2">Please check back later.</p>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getFirestore, collection, getDocs, query, where, doc, getDoc } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+        import { getDatabase, ref, onValue, set, update } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+        const app = initializeApp({
+            apiKey: "AIzaSyCSPyZQDi1VmkvDWOXZngeVcgfnghLGj9Y",
+            authDomain: "ielect-pcs.firebaseapp.com",
+            projectId: "ielect-pcs",
+            storageBucket: "ielect-pcs.firebasestorage.app",
+            messagingSenderId: "487209895894",
+            appId: "1:487209895894:web:6d0bcc2e5b50ae226bc677"
+        });
+
+        const db = getFirestore(app);
+        const rtdb = getDatabase(app);
+        let voterData = null;
+        let resultChartInstance = null;
+
+        // --- Tab Switching ---
+        window.switchTab = function (tabId) {
+            document.querySelectorAll('.nav-item').forEach(btn => btn.classList.remove('active'));
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            if (activeBtn) activeBtn.classList.add('active');
+
+            const titles = { 'overview': 'Voter Profile', 'candidates': 'Candidates List', 'qrcode': 'Official Slip', 'slot': 'Schedule', 'live': 'Live Status', 'results': 'Results' };
+            document.getElementById('page-title').innerText = titles[tabId];
+
+            document.querySelectorAll('.content-section').forEach(sec => sec.classList.add('hidden'));
+            const activeSec = document.getElementById(`section-${tabId}`);
+            if (activeSec) activeSec.classList.remove('hidden');
+        }
+
+        // --- QR Download ---
+        window.downloadTicket = function () {
+            if (!voterData) return;
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const width = 600; const height = 900;
+            canvas.width = width; canvas.height = height;
+
+            ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, width, 150);
+            ctx.fillStyle = "#ffffff"; ctx.font = "bold 50px 'Space Grotesk', sans-serif"; ctx.textAlign = "center"; ctx.fillText("NOVA CIVIX", width / 2, 90);
+            ctx.font = "20px 'Inter', sans-serif"; ctx.fillStyle = "#888888"; ctx.fillText("OFFICIAL BALLOT", width / 2, 120);
+
+            ctx.fillStyle = "#030014"; ctx.beginPath(); ctx.arc(40, 150, 30, 0, 2 * Math.PI); ctx.fill();
+            ctx.beginPath(); ctx.arc(width - 40, 150, 30, 0, 2 * Math.PI); ctx.fill();
+
+            ctx.strokeStyle = "#cccccc"; ctx.lineWidth = 2; ctx.setLineDash([15, 15]); ctx.beginPath(); ctx.moveTo(0, 150); ctx.lineTo(width, 150); ctx.stroke(); ctx.setLineDash([]);
+
+            const qrImg = document.querySelector('#qrcode-container img');
+            if (qrImg) {
+                const qrSize = 350; ctx.drawImage(qrImg, (width - qrSize) / 2, 200, qrSize, qrSize);
+            }
+
+            ctx.fillStyle = "#000000"; ctx.font = "bold 40px 'Courier New', monospace"; ctx.fillText(voterData.voterId, width / 2, 620);
+            ctx.font = "16px 'Inter', sans-serif"; ctx.fillStyle = "#666666"; ctx.fillText("VOTER IDENTIFICATION", width / 2, 650);
+
+            ctx.fillStyle = "#f3f4f6"; ctx.fillRect(0, height - 100, width, 100);
+            ctx.fillStyle = "#000000"; ctx.font = "bold 20px 'Inter', sans-serif"; ctx.textAlign = "left";
+            const dateStr = new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            ctx.fillText("PRINTED: " + dateStr, 40, height - 40);
+            ctx.textAlign = "right"; ctx.fillStyle = "#10b981"; ctx.fillText("VALID", width - 40, height - 40);
+
+            const link = document.createElement('a');
+            link.download = `NOVA-Ticket-${voterData.voterId}.png`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+        }
+
+        // --- Initialization ---
+        async function init() {
+            const sessionUser = sessionStorage.getItem('user');
+            if (!sessionUser) { window.location.href = 'index.html'; return; }
+            const currentUser = JSON.parse(sessionUser);
+
+            try {
+                // Fetch Voters to determine Token and populate Overview
+                const vQuery = query(collection(db, "voters"), where("voterId", "==", currentUser.voterId));
+                const vSnap = await getDocs(vQuery);
+
+                // FETCH ALL VOTERS to determine my Token Number
+                const allVotersQuery = query(collection(db, "voters"));
+                const allVotersSnap = await getDocs(allVotersQuery);
+
+                let myToken = "N/A";
+                // Sort voters by ID or Name to determine order. Assuming ID order here for simplicity
+                // We need to find the index of the current user
+                let myIndex = -1;
+                let sortedVoters = [];
+                allVotersSnap.forEach(d => sortedVoters.push(d.id));
+                sortedVoters.sort(); // String sort
+
+                for (let i = 0; i < sortedVoters.length; i++) {
+                    if (sortedVoters[i] === currentUser.voterId) { // ID match (assuming stored ID matches doc ID)
+                        // Wait, the stored user ID is the text ID "VOT01".
+                        // We need to find doc where data.voterId == currentUser.voterId
+                    }
+                }
+
+                // Better approach: iterate snap.docs
+                allVotersSnap.docs.forEach((d, index) => {
+                    if (d.data().voterId === currentUser.voterId) {
+                        myToken = `VT${String(index + 1).padStart(2, '0')}`;
+                    }
+                });
+
+                if (!vSnap.empty) {
+                    voterData = vSnap.docs[0].data();
+                    document.getElementById('ov-name').innerText = voterData.name;
+                    document.getElementById('ov-id').innerText = voterData.voterId;
+                    document.getElementById('ov-token').innerText = myToken;
+                    document.getElementById('ov-dob').innerText = voterData.dob || 'N/A';
+                    document.getElementById('ov-email').innerText = voterData.email || 'N/A';
+                    document.getElementById('ov-constituency').innerText = voterData.constituency || 'General';
+
+                    // Populate QR
+                    document.getElementById('qr-voter-id-display').innerText = voterData.voterId;
+                    document.getElementById('print-date').innerText = new Date().toLocaleDateString();
+
+                    new QRCode(document.getElementById("qrcode-container"), {
+                        text: voterData.voterId,
+                        width: 160, height: 160,
+                        colorDark: "#000000", colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.H
+                    });
+
+                    // CALCULATE SCHEDULE (7:00 AM + TokenIndex * 5 mins)
+                    // Extract number from VT01
+                    const tokenNum = parseInt(myToken.replace('VT', ''));
+                    const baseDate = new Date();
+                    baseDate.setHours(7, 0, 0, 0); // 7 AM
+                    baseDate.setMinutes(tokenNum * 5);
+
+                    const timeStr = baseDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " " + (baseDate.getHours() >= 12 ? 'PM' : 'AM');
+                    const dateStr = baseDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+
+                    const slotTime = document.getElementById('slot-time');
+                    const slotDate = document.getElementById('slot-date');
+                    slotTime.innerText = timeStr;
+                    slotTime.classList.add('text-blue-400');
+                    slotDate.innerText = dateStr;
+                }
+
+                // Fetch Candidates
+                const cQuery = query(collection(db, "candidates"), where("status", "==", "Approved"));
+                const cSnap = await getDocs(cQuery);
+                const grid = document.getElementById('candidates-grid');
+                document.getElementById('cand-count').innerText = cSnap.size + " Candidates";
+
+                if (cSnap.empty) {
+                    grid.innerHTML = '<div class="col-span-full text-center text-slate-500 py-10 glass rounded-xl">No candidates approved yet.</div>';
+                }
+                cSnap.forEach(d => {
+                    const c = d.data();
+                    const colors = ['from-rose-500 to-orange-500', 'from-blue-500 to-cyan-500', 'from-violet-500 to-purple-500', 'from-emerald-500 to-teal-500'];
+                    const color = colors[c.party ? c.party.length % colors.length : 0];
+                    const card = document.createElement('div');
+                    card.className = "glass-panel p-4 rounded-xl flex flex-col items-center text-center hover:bg-white/5 transition-colors border border-white/5";
+                    card.innerHTML = `
+                        <div class="w-16 h-16 rounded-full bg-gradient-to-br ${color} flex items-center justify-center text-2xl font-bold text-white mb-3 shadow-lg">
+                            ${c.symbol ? c.symbol[0] : 'C'}
+                        </div>
+                        <h4 class="font-bold text-white text-sm">${c.name}</h4>
+                        <div class="text-emerald-400 text-xs mb-2">${c.party || 'Independent'}</div>
+                        <div class="text-[10px] text-slate-500">${c.constituency || 'N/A'}</div>
+                    `;
+                    grid.appendChild(card);
+                });
+
+                // LISTEN TO LIVE STATUS
+                onValue(ref(rtdb, `elections/${currentUser.electionCode}/pollingStats`), (snap) => {
+                    const val = snap.val();
+                    if (val) {
+                        const boothDisplay = document.getElementById('live-booth');
+                        const votesDisplay = document.getElementById('live-votes');
+                        const pendingMsg = document.getElementById('live-pending-msg');
+
+                        if (val.activeBooth) {
+                            boothDisplay.innerText = val.activeBooth;
+                            boothDisplay.classList.remove('text-slate-500');
+                            boothDisplay.classList.add('text-blue-400');
+                        } else {
+                            boothDisplay.innerText = "None Active";
+                            boothDisplay.classList.add('text-slate-500');
+                        }
+
+                        votesDisplay.innerText = val.totalVotes || 0;
+                        pendingMsg.classList.add('hidden'); // Hide pending if we have stats
+                    }
+                });
+
+                // LISTEN TO PUBLIC RESULTS
+                onValue(doc(db, "publicResults", currentUser.electionCode), (snap) => {
+                    const chartContainer = document.getElementById('results-chart-container');
+                    const noResultsMsg = document.getElementById('no-results-msg');
+
+                    if (snap.exists() && snap.data().results) {
+                        chartContainer.classList.remove('hidden');
+                        noResultsMsg.classList.add('hidden');
+                        renderResultsChart(snap.data().results);
+                    } else {
+                        chartContainer.classList.add('hidden');
+                        noResultsMsg.classList.remove('hidden');
+                    }
+                });
+
+            } catch (e) {
+                console.error(e);
+                alert("Error loading data. Please refresh.");
+            } finally {
+                document.getElementById('loader').style.opacity = '0';
+                setTimeout(() => document.getElementById('loader').remove(), 500);
+            }
+        }
+
+        function renderResultsChart(resultsData) {
+            const ctx = document.getElementById('resultsChart').getContext('2d');
+            if (resultChartInstance) resultChartInstance.destroy();
+
+            const labels = [];
+            const data = [];
+            const bgColors = [];
+
+            for (const [candidateId, voteData] of Object.entries(resultsData)) {
+                labels.push(voteData.candidateName);
+                data.push(voteData.count);
+                bgColors.push(`hsl(${Math.random() * 360}, 70%, 50%)`);
+            }
+
+            resultChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: bgColors,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: 'white' } }
+                    }
+                }
+            });
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
